@@ -2,7 +2,7 @@
 
 > A fast, lightweight desktop notes and reminders app built specifically for **Fedora Linux (GNOME on Wayland)** — designed so you never miss a reminder, write comfortably in Markdown, and keep safe backups in your own Google Drive.
 
-**Project Status:** Planning & architecture finalized ([Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf)). Application code is being built in phases starting with **Phase 1: Reliable Core**.
+**Project Status:** **Phase 1 (Reliable Core) implemented & verified.** Phase 2 (Desktop UI) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
 
 ---
 
@@ -84,6 +84,51 @@ You can verify everything is ready by running:
 rustc --version && cargo --version && node --version && pnpm --version
 ```
 
+### 3. Build & Run Phase 1 (Background Reminder Service & CLI)
+
+Once the one-time setup above is complete, build the reminder service (`notify-notes-daemon`) and command-line tool (`notesapp`):
+
+```bash
+cargo build --release
+```
+
+Install the binaries for your user account:
+
+```bash
+mkdir -p ~/.local/bin
+cp target/release/notify-notes-daemon target/release/notesapp ~/.local/bin/
+```
+
+Start the background service manually to test it:
+
+```bash
+~/.local/bin/notify-notes-daemon
+```
+
+Or enable it to start automatically every time you log into Fedora (`systemd --user`):
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp systemd/notify-notes-daemon.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now notify-notes-daemon.service
+```
+
+Then open a second Terminal tab and try adding a note or reminder:
+
+```bash
+notesapp status
+notesapp add "Stretch break" --remind-at "2026-12-18T09:00:00+05:30" --timezone "Asia/Kolkata" --rrule "FREQ=DAILY;INTERVAL=1"
+notesapp list
+notesapp missed
+```
+
+To run the automated reliability test suite (simulated clock, DST, catch-up, and `SIGKILL` recovery):
+
+```bash
+cargo test --workspace
+```
+
 ---
 
 ## Development Roadmap
@@ -92,7 +137,7 @@ Notify Notes is being built carefully in six phases so the core reminder system 
 
 | Phase | What Gets Built | Status |
 | :--- | :--- | :--- |
-| **Phase 1: Reliable Core** | Background reminder service, crash-safe SQLite database, autosave, local rolling snapshots, 30-day Trash, missed-reminders catch-up on login/resume, GNOME notifications (`Done` / `Snooze` / `Open`), `systemd` login autostart, simulated-clock & crash tests | Planned next |
+| **Phase 1: Reliable Core** | Background reminder service, crash-safe SQLite database, autosave, local rolling snapshots, 30-day Trash, missed-reminders catch-up on login/resume, GNOME notifications (`Done` / `Snooze` / `Open`), `systemd` login autostart, simulated-clock & crash tests | **Completed** |
 | **Phase 2: Main Experience** | Main list window, single pop-up editor, global shortcut, quick-capture bar (`"Pay rent tomorrow 6pm"`), note templates, CodeMirror editor with VS Code shortcuts, full-text search, tags & pins, Settings | Planned |
 | **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | Planned |
 | **Phase 4: Creative** | Embedded Excalidraw whiteboard canvas, inline Mermaid diagrams, VS Code `keybindings.json` importer | Planned |

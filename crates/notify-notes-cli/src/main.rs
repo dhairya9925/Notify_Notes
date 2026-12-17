@@ -1,0 +1,255 @@
+use std::path::PathBuf;
+
+use chrono::{DateTime, Utc};
+use clap::{Parser, Subcommand};
+use notify_notes_core::{
+    default_socket_path, CreateItemInput, CreateReminderInput, DaemonCommand, DaemonResponseData,
+    IpcRequest, IpcResponse, ItemStatus, RecurrenceMode,
+};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixStream;
+use uuid::Uuid;
+
+#[derive(Parser)]
+#[command(
+    name = "notesapp",
+    version,
+    about = "Notify Notes CLI & daemon client"
+)]
+struct Cli {
+    #[arg(long, help = "Override daemon Unix socket path")]
+    socket: Option<PathBuf>,
+
+    #[arg(long, help = "Toggle main UI window (for global shortcut fallback)")]
+    toggle: bool,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Show daemon status and next scheduled wakeup
+    Status,
+    /// Add a note/task item (optionally with a reminder RFC3339 timestamp & RRULE)
+    Add {
+        title: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long, help = "RFC3339 UTC/offset timestamp, e.g. 2026-12-18T09:00:00+05:30")]
+        remind_at: Option<String>,
+        #[arg(long, default_value = "UTC", help = "IANA timezone, e.g. Asia/Kolkata")]
+        timezone: String,
+        #[arg(long, help = "Optional iCalendar RRULE, e.g. FREQ=DAILY;INTERVAL=1")]
+        rrule: Option<String>,
+    },
+    /// List active items
+    List {
+        #[arg(long)]
+        include_deleted: bool,
+    },
+    /// Search items using SQLite FTS5
+    Search { query: String },
+    /// List overdue / missed reminders
+    Missed,
+    /// Mark a reminder Done
+    Done { reminder_id: Uuid },
+    /// Snooze a reminder for N minutes
+    Snooze {
+        reminder_id: Uuid,
+        #[arg(default_value_t = 10)]
+        minutes: i64,
+    },
+    /// Soft-delete an item to 30-day Trash
+    Delete { item_id: Uuid },
+    /// Restore an item from Trash
+    Restore { item_id: Uuid },
+    /// Create a local SQLite backup snapshot
+    Snapshot { label: Option<String> },
+    /// List local rolling snapshots
+    Snapshots,
+    /// Trigger an immediate catch-up scan on the daemon
+    CatchUp,
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    let cli = Cli::parse();
+    let socket = cli.socket.unwrap_or_else(default_socket_path);
+
+    if cli.toggle {
+        if let Err(err) = run_single(&socket, DaemonCommand::TriggerToggleUi).await {
+            eprintln!("error: {err}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
+    let Some(cmd) = cli.command else {
+        eprintln!("Run `notesapp --help` for usage.");
+        std::process::exit(2);
+    };
+
+    if let Err(err) = execute_command(&socket, cmd).await {
+        eprintln!("error: {err}");
+        std::process::exit(1);
+    }
+}
+
+async fn execute_command(socket: &PathBuf, cmd: Commands) -> Result<(), String> {
+    match cmd {
+        Commands::Status => {
+            let data = run_single(socket, DaemonCommand::GetStatus).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Add {
+            title,
+            body,
+            tags,
+            remind_at,
+            timezone,
+            rrule,
+        } => {
+            let status = if remind_at.is_some() {
+                ItemStatus::Todo
+            } else {
+                ItemStatus::Note
+            };
+            let due_at_utc = remind_at
+                .as_deref()
+                .map(parse_timestamp_utc)
+                .transpose()?;
+            let data = run_single(
+                socket,
+                DaemonCommand::CreateItem(CreateItemInput {
+                    title,
+                    content_md: body,
+                    status,
+                    is_pinned: false,
+                    tags,
+                    due_at_utc,
+                }),
+            )
+            .await?;
+
+            if let (DaemonResponseData::Item(item), Some(trigger_at_utc)) = (&data, due_at_utc) {
+                let rem_data = run_single(
+                    socket,
+                    DaemonCommand::AddReminder(CreateReminderInput {
+                        item_id: item.id,
+                        trigger_at_utc,
+                        timezone,
+                        rrule,
+                        recurrence_mode: RecurrenceMode::FixedSchedule,
+                        is_critical: false,
+                    }),
+                )
+                .await?;
+                println!(
+                    "Created item {} with reminder:\n{}",
+                    item.id,
+                    serde_json::to_string_pretty(&rem_data).map_err(|e| e.to_string())?
+                );
+            } else {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?
+                );
+            }
+        }
+        Commands::List { include_deleted } => {
+            let data = run_single(socket, DaemonCommand::ListItems { include_deleted }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Search { query } => {
+            let data = run_single(socket, DaemonCommand::SearchItems { query }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Missed => {
+            let data = run_single(socket, DaemonCommand::ListMissedReminders).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Done { reminder_id } => {
+            let data = run_single(socket, DaemonCommand::AcknowledgeReminder { reminder_id }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Snooze {
+            reminder_id,
+            minutes,
+        } => {
+            let data = run_single(
+                socket,
+                DaemonCommand::SnoozeReminder {
+                    reminder_id,
+                    minutes,
+                },
+            )
+            .await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Delete { item_id } => {
+            let data = run_single(socket, DaemonCommand::SoftDeleteItem { id: item_id }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Restore { item_id } => {
+            let data = run_single(socket, DaemonCommand::RestoreItem { id: item_id }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Snapshot { label } => {
+            let data = run_single(socket, DaemonCommand::CreateSnapshot { label }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Snapshots => {
+            let data = run_single(socket, DaemonCommand::ListSnapshots).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::CatchUp => {
+            let data = run_single(socket, DaemonCommand::RunCatchUp).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+    }
+    Ok(())
+}
+
+fn parse_timestamp_utc(raw: &str) -> Result<DateTime<Utc>, String> {
+    DateTime::parse_from_rfc3339(raw)
+        .map(|dt| dt.with_timezone(&Utc))
+        .map_err(|err| format!("invalid RFC3339 timestamp '{raw}': {err}"))
+}
+
+async fn run_single(
+    socket: &PathBuf,
+    command: DaemonCommand,
+) -> Result<DaemonResponseData, String> {
+    let stream = UnixStream::connect(socket).await.map_err(|err| {
+        format!(
+            "cannot connect to notify-notes-daemon at {}: {err}",
+            socket.display()
+        )
+    })?;
+
+    let (reader, mut writer) = stream.into_split();
+    let req = IpcRequest {
+        id: Uuid::new_v4(),
+        command,
+    };
+    let mut payload = serde_json::to_string(&req).map_err(|e| e.to_string())?;
+    payload.push('\n');
+    writer
+        .write_all(payload.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut line = String::new();
+    let mut buf = BufReader::new(reader);
+    buf.read_line(&mut line).await.map_err(|e| e.to_string())?;
+    let resp: IpcResponse = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+    if resp.ok {
+        Ok(resp.data.unwrap_or(DaemonResponseData::Unit))
+    } else {
+        Err(resp.error.unwrap_or_else(|| "unknown daemon error".to_string()))
+    }
+}
+

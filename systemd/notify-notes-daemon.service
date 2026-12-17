@@ -1,0 +1,16 @@
+[Unit]
+Description=Notify Notes Reminder & Storage Daemon
+Documentation=https://github.com/dhairya9925/Notify_Notes
+After=graphical-session.target dbus.service
+
+[Service]
+Type=notify
+ExecStart=%h/.local/bin/notify-notes-daemon
+Restart=on-failure
+RestartSec=2s
+WatchdogSec=30s
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=graphical-session.target
+

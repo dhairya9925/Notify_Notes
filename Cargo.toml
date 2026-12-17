@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/notify-notes-core",
+    "crates/notify-notes-store",
+    "crates/notify-notes-daemon",
+    "crates/notify-notes-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+chrono = { version = "0.4", features = ["serde", "clock"] }
+chrono-tz = "0.10"
+clap = { version = "4.5", features = ["derive"] }
+libc = "0.2"
+proptest = "1.5"
+rrule = "0.14"
+rusqlite = { version = "0.32", features = ["chrono", "serde_json", "backup"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3.14"
+thiserror = "2.0"
+tokio = { version = "1.42", features = ["rt", "net", "sync", "time", "signal", "macros", "io-util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.11", features = ["v4", "serde"] }
+zbus = { version = "5.1", default-features = false, features = ["tokio"] }

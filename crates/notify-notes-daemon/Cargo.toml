@@ -1,0 +1,29 @@
+[package]
+name = "notify-notes-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "notify-notes-daemon"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+libc.workspace = true
+notify-notes-core = { path = "../notify-notes-core" }
+notify-notes-store = { path = "../notify-notes-store" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+chrono-tz.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+
