@@ -28,7 +28,8 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["rpm"]
+    "targets": ["rpm"],
+    "icon": ["icons/icon.png"]
   }
 }
 

@@ -11,9 +11,9 @@
 - **Instant Capture & Clean List:** Keep a clutter-free list of your notes and tasks showing only the title, due date, reminder time, tags, and checklist progress (`3/7`). Click any item to open a clean pop-up editor right over the list.
 - **Reminders You Can Trust:** A tiny background service watches your reminders without draining battery. If your laptop was asleep, hibernated, or turned off when a reminder was due, Notify Notes catches up the moment you log in or wake your computer and shows you what you missed (with **Done**, **Snooze**, and **Open** buttons).
 - **Comfortable Writing:** Write in Markdown with familiar VS Code-style keyboard shortcuts (like copying or moving lines, multi-cursor, and wrapping selected text in quotes or brackets), plus quick templates (`Meeting`, `Daily`, `Bug`).
-- **Drawings & Diagrams (Upcoming):** Sketch directly inside a note with a built-in whiteboard canvas or add Mermaid diagrams in plain text.
-- **Private Google Drive Backup (Upcoming):** Automatically saves encrypted, versioned backups into a `"Notes App Backups"` folder in your Google Drive — and lets you restore them easily inside the app.
-- **Optional Voice Typing (Upcoming):** Dictate notes hands-free using an online speech-to-text API key of your choice (off by default).
+- **Drawings & Diagrams:** Sketch directly inside a note with a built-in Excalidraw whiteboard canvas or add inline Mermaid diagrams in plain text.
+- **Private Google Drive Backup:** Automatically saves encrypted, versioned backups into a `"Notes App Backups"` folder in your Google Drive — and lets you restore them easily inside the app, or export/import plain Markdown & JSON locally.
+- **Optional Voice Typing:** Dictate notes hands-free using an OpenAI-compatible online speech-to-text API key of your choice (off by default).
 
 ---
 
@@ -27,85 +27,53 @@ Because Fedora Workstation uses GNOME on Wayland for security, three behaviours 
 
 ---
 
-## Getting Started (Setup Guide)
+## Getting Started (Quick Start)
 
-> **Note:** Pre-built one-click installer packages (`.rpm` and Flatpak) will be provided in **Phase 6**. Until then, you can prepare your Fedora computer using the simple steps below to run or build Notify Notes from source as each phase is released.
+Everything needed to build and run Notify Notes is kept **strictly inside this project folder** (`.local-deps/` and `node_modules/`) so nothing clutters your system and everything can be removed cleanly later with one command.
 
 ### 1. What You Need
 - **Operating System:** Fedora Linux (Workstation Edition with GNOME on Wayland recommended; tested on Fedora 44).
-- **Internet Connection:** Needed only for installing tools, building the app, or using optional Google Drive backup / online voice typing.
+- **Pre-installed tools:** `git`, `dnf`, `gcc`, `nodejs`, and `curl` (standard on Fedora Workstation).
+- **Internet Connection:** Needed only during initial dependency install (or when using optional Google Drive backup / online voice typing).
 
-### 2. One-Time Computer Setup (Copy & Paste in Terminal)
+### 2. Install, Build, Run, and Uninstall (One Command Each)
 
-Open the **Terminal** app on Fedora (press the `Super` key, type `Terminal`, and press `Enter`), then run these steps one by one:
-
-#### Step A: Download this project
-If you do not already have the project folder on your computer:
+Open **Terminal** (`Super` -> type `Terminal` -> press `Enter`):
 
 ```bash
 git clone https://github.com/dhairya9925/Notify_Notes.git
 cd Notify_Notes
 ```
 
-#### Step B: Install Fedora system libraries needed by the app
-Fedora needs a few standard system packages so the app window, notifications, and secure password storage (GNOME Keyring) work properly. Enter your login password when asked:
+Then use the four lifecycle commands from inside the project folder:
 
-```bash
-sudo dnf install -y \
-  gcc gcc-c++ make pkgconf-pkg-config \
-  webkit2gtk4.1-devel gtk3-devel libayatana-appindicator-gtk3-devel \
-  librsvg2-devel openssl-devel sqlite-devel libsecret-devel
-```
+1. **Install all dependencies inside the project folder** (Fedora GTK/WebKitGTK dev libraries, Rust toolchain + crates, and pnpm/Node packages):
+   ```bash
+   ./notify-notes.sh install
+   ```
 
-#### Step C: Install Rust (powers the fast background reminder service)
-Run this command and press `Enter` when it asks how to proceed (the default option `1` is right):
+2. **Build the app** (frontend UI, background reminder daemon, CLI tool, and Tauri 2 desktop app):
+   ```bash
+   ./notify-notes.sh build
+   ```
 
-```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-```
+3. **Run Notify Notes:**
+   ```bash
+   ./notify-notes.sh run
+   ```
 
-After it finishes, reload your terminal settings:
+4. **Uninstall everything cleanly later:**
+   ```bash
+   ./notify-notes.sh uninstall
+   ```
+   > By default, `./notify-notes.sh uninstall` keeps your personal notes and settings in `~/.local/share/notify-notes` and `~/.config/notify-notes`. Add `--purge-data` if you want to delete your saved notes and settings as well:
+   > ```bash
+   > ./notify-notes.sh uninstall --purge-data
+   > ```
 
-```bash
-source "$HOME/.cargo/env"
-```
+### 3. Optional: Background Autostart (`systemd`), CLI, & Tests
 
-#### Step D: Install Node.js and pnpm (powers the visual interface)
-If Node.js or `pnpm` are not installed yet:
-
-```bash
-sudo dnf install -y nodejs
-npm install -g pnpm
-```
-
-You can verify everything is ready by running:
-
-```bash
-rustc --version && cargo --version && node --version && pnpm --version
-```
-
-### 3. Build & Run Phase 1 (Background Reminder Service & CLI)
-
-Once the one-time setup above is complete, build the reminder service (`notify-notes-daemon`) and command-line tool (`notesapp`):
-
-```bash
-cargo build --release
-```
-
-Install the binaries for your user account:
-
-```bash
-mkdir -p ~/.local/bin
-cp target/release/notify-notes-daemon target/release/notesapp ~/.local/bin/
-```
-
-Start the background service manually to test it:
-
-```bash
-~/.local/bin/notify-notes-daemon
-```
-
-Or enable it to start automatically every time you log into Fedora (`systemd --user`):
+**Start the reminder daemon automatically on login (`systemd --user`):**
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -114,7 +82,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now notify-notes-daemon.service
 ```
 
-Then open a second Terminal tab and try adding a note or reminder:
+**Manage notes & reminders from the terminal (`notesapp`):**
 
 ```bash
 notesapp status
@@ -123,21 +91,12 @@ notesapp list
 notesapp missed
 ```
 
-To run the automated reliability test suite (simulated clock, DST, catch-up, and `SIGKILL` recovery):
+**Run the automated test suites (Rust reliability tests + frontend UI tests):**
 
 ```bash
-cargo test --workspace
-```
-
-### 4. Build & Run the Desktop App (Phase 2)
-
-After installing the Fedora libraries in Step B and Node.js/`pnpm` in Step D:
-
-```bash
-pnpm install
-pnpm build
+source .local-deps/env.sh
+cargo test --offline --workspace
 pnpm test
-cargo tauri dev   # or build the desktop binary inside src-tauri/
 ```
 
 ### 5. Google Drive Backup Setup (Phase 3 — Optional)

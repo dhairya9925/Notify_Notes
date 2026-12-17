@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
-use zbus::zvariant::{OwnedObjectPath, Value};
+use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, Proxy};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,7 +53,7 @@ async fn portal_global_shortcuts_available() -> bool {
         return false;
     };
     proxy
-        .call::<_, _, Value<'_>>(
+        .call::<_, _, OwnedValue>(
             "Get",
             &("org.freedesktop.portal.GlobalShortcuts", "version"),
         )

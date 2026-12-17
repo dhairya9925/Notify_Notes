@@ -8,6 +8,7 @@ members = [
     "crates/notify-notes-daemon",
     "crates/notify-notes-cli",
 ]
+exclude = ["src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

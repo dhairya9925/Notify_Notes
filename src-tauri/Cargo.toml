@@ -1,3 +1,5 @@
+[workspace]
+
 [package]
 name = "notify-notes-ui"
 version = "0.1.0"
@@ -22,7 +24,6 @@ serde_json = "1.0"
 tauri = { version = "2", features = [] }
 tokio = { version = "1.42", features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 zbus = { version = "5.1", default-features = false, features = ["tokio"] }
 

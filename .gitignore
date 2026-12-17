@@ -49,6 +49,10 @@ client_secrets.json
 *.pid
 *.sock
 
+# --- Project-Local Dependencies & Sysroot ---
+/.local-deps/
+/.pnpm-store/
+
 # --- Rust / Cargo / Tauri Build Artifacts ---
 /target/
 **/target/
