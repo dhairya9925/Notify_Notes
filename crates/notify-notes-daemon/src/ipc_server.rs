@@ -225,6 +225,13 @@ async fn dispatch_command<C: Clock, N: Notifier>(
                 .map(|reminders| (DaemonResponseData::Reminders(reminders), false))
                 .map_err(Into::into)
         }
+        DaemonCommand::ListItemEvents { item_id } => {
+            let store = engine.store().lock().await;
+            store
+                .list_item_events(item_id)
+                .map(|events| (DaemonResponseData::ReminderEvents(events), false))
+                .map_err(Into::into)
+        }
         DaemonCommand::DeleteReminder { reminder_id } => {
             let mut store = engine.store().lock().await;
             store

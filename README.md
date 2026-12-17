@@ -2,7 +2,7 @@
 
 > A fast, lightweight desktop notes and reminders app built specifically for **Fedora Linux (GNOME on Wayland)** — designed so you never miss a reminder, write comfortably in Markdown, and keep safe backups in your own Google Drive.
 
-**Project Status:** **Phase 1 (Reliable Core) implemented & verified.** Phase 2 (Desktop UI) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
+**Project Status:** **Phase 1 (Reliable Core) & Phase 2 (Main Experience) implemented.** Phase 3 (Google Drive Backup & Export) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
 
 ---
 
@@ -129,6 +129,17 @@ To run the automated reliability test suite (simulated clock, DST, catch-up, and
 cargo test --workspace
 ```
 
+### 4. Build & Run the Desktop App (Phase 2)
+
+After installing the Fedora libraries in Step B and Node.js/`pnpm` in Step D:
+
+```bash
+pnpm install
+pnpm build
+pnpm test
+cargo tauri dev   # or build the desktop binary inside src-tauri/
+```
+
 ---
 
 ## Development Roadmap
@@ -138,7 +149,7 @@ Notify Notes is being built carefully in six phases so the core reminder system 
 | Phase | What Gets Built | Status |
 | :--- | :--- | :--- |
 | **Phase 1: Reliable Core** | Background reminder service, crash-safe SQLite database, autosave, local rolling snapshots, 30-day Trash, missed-reminders catch-up on login/resume, GNOME notifications (`Done` / `Snooze` / `Open`), `systemd` login autostart, simulated-clock & crash tests | **Completed** |
-| **Phase 2: Main Experience** | Main list window, single pop-up editor, global shortcut, quick-capture bar (`"Pay rent tomorrow 6pm"`), note templates, CodeMirror editor with VS Code shortcuts, full-text search, tags & pins, Settings | Planned |
+| **Phase 2: Main Experience** | Main list window, single pop-up editor, global shortcut, quick-capture bar (`"Pay rent tomorrow 6pm"`), note templates, CodeMirror editor with VS Code shortcuts, full-text search, tags & pins, Settings | **Completed** |
 | **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | Planned |
 | **Phase 4: Creative** | Embedded Excalidraw whiteboard canvas, inline Mermaid diagrams, VS Code `keybindings.json` importer | Planned |
 | **Phase 5: Voice Typing** | Optional online speech-to-text dictation (OpenAI-compatible API, off by default) | Planned |

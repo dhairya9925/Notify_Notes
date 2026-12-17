@@ -3,19 +3,23 @@ pub mod clock;
 pub mod error;
 pub mod ipc;
 pub mod models;
+pub mod nl_parser;
 pub mod recurrence;
+pub mod templates;
 
 pub use checklist::count_checklist;
 pub use clock::{Clock, SimulatedClock, SystemClock};
 pub use error::CoreError;
 pub use ipc::{
-    default_data_dir, default_socket_path, DaemonCommand, DaemonResponseData, IpcRequest,
-    IpcResponse,
+    default_config_dir, default_data_dir, default_socket_path, default_ui_socket_path,
+    DaemonCommand, DaemonResponseData, IpcRequest, IpcResponse,
 };
 pub use models::{
-    ChecklistProgress, CreateItemInput, CreateReminderInput, DaemonStatus, Item, ItemStatus,
-    MissedReminder, RecurrenceMode, Reminder, ReminderEvent, ReminderState, SnapshotInfo,
-    UpdateItemInput,
+    AppSettings, ChecklistProgress, CreateItemInput, CreateReminderInput, DaemonStatus, Item,
+    ItemStatus, MissedReminder, RecurrenceMode, Reminder, ReminderEvent, ReminderState,
+    SnapshotInfo, UpdateItemInput,
 };
+pub use nl_parser::{parse_quick_capture, QuickCaptureResult};
 pub use recurrence::{next_occurrence_utc, parse_timezone, validate_rrule};
+pub use templates::{ensure_default_templates, load_templates, NoteTemplate};
 

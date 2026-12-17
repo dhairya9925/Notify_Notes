@@ -234,3 +234,45 @@ pub struct DaemonStatus {
     pub db_path: String,
 }
 
+/// Non-secret user preferences stored in `$XDG_CONFIG_HOME/notify-notes/settings.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppSettings {
+    #[serde(default = "default_theme")]
+    pub theme: String,
+    #[serde(default)]
+    pub compact_mode: bool,
+    #[serde(default)]
+    pub keep_warm_on_close: bool,
+    #[serde(default)]
+    pub autostart_daemon: bool,
+    #[serde(default = "default_tz_string")]
+    pub default_timezone: String,
+    #[serde(default = "default_shortcut")]
+    pub global_shortcut: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            theme: default_theme(),
+            compact_mode: false,
+            keep_warm_on_close: false,
+            autostart_daemon: false,
+            default_timezone: default_tz_string(),
+            global_shortcut: default_shortcut(),
+        }
+    }
+}
+
+fn default_theme() -> String {
+    "system".to_string()
+}
+
+fn default_tz_string() -> String {
+    "UTC".to_string()
+}
+
+fn default_shortcut() -> String {
+    "<Super><Alt>n".to_string()
+}
+

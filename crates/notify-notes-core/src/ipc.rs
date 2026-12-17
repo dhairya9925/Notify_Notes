@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::models::{
     CreateItemInput, CreateReminderInput, DaemonStatus, Item, MissedReminder, Reminder,
-    SnapshotInfo, UpdateItemInput,
+    ReminderEvent, SnapshotInfo, UpdateItemInput,
 };
 
 /// IPC request envelope sent from UI/CLI to the single-writer core daemon.
@@ -51,6 +51,9 @@ pub enum DaemonCommand {
     },
     AddReminder(CreateReminderInput),
     ListItemReminders {
+        item_id: Uuid,
+    },
+    ListItemEvents {
         item_id: Uuid,
     },
     DeleteReminder {
@@ -117,6 +120,7 @@ pub enum DaemonResponseData {
     Items(Vec<Item>),
     Item(Item),
     Reminders(Vec<Reminder>),
+    ReminderEvents(Vec<ReminderEvent>),
     Reminder(Option<Reminder>),
     MissedReminders(Vec<MissedReminder>),
     CatchUpResult {
@@ -139,6 +143,30 @@ pub fn default_socket_path() -> PathBuf {
         std::env::temp_dir()
             .join("notify-notes")
             .join("daemon.sock")
+    }
+}
+
+/// Runtime control socket for toggling/focusing an already-running UI process.
+pub fn default_ui_socket_path() -> PathBuf {
+    if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
+        PathBuf::from(runtime_dir)
+            .join("notify-notes")
+            .join("ui.sock")
+    } else {
+        std::env::temp_dir()
+            .join("notify-notes")
+            .join("ui.sock")
+    }
+}
+
+/// Default config directory (`$XDG_CONFIG_HOME/notify-notes` or `~/.config/notify-notes`).
+pub fn default_config_dir() -> PathBuf {
+    if let Ok(cfg_home) = std::env::var("XDG_CONFIG_HOME") {
+        PathBuf::from(cfg_home).join("notify-notes")
+    } else if let Ok(home) = std::env::var("HOME") {
+        PathBuf::from(home).join(".config").join("notify-notes")
+    } else {
+        PathBuf::from(".notify-notes-config")
     }
 }
 

@@ -80,7 +80,7 @@ async fn main() {
     let socket = cli.socket.unwrap_or_else(default_socket_path);
 
     if cli.toggle {
-        if let Err(err) = run_single(&socket, DaemonCommand::TriggerToggleUi).await {
+        if let Err(err) = toggle_or_launch_ui().await {
             eprintln!("error: {err}");
             std::process::exit(1);
         }
@@ -217,6 +217,28 @@ fn parse_timestamp_utc(raw: &str) -> Result<DateTime<Utc>, String> {
     DateTime::parse_from_rfc3339(raw)
         .map(|dt| dt.with_timezone(&Utc))
         .map_err(|err| format!("invalid RFC3339 timestamp '{raw}': {err}"))
+}
+
+async fn toggle_or_launch_ui() -> Result<(), String> {
+    let ui_sock = notify_notes_core::default_ui_socket_path();
+    if let Ok(mut stream) = UnixStream::connect(&ui_sock).await {
+        stream
+            .write_all(b"toggle\n")
+            .await
+            .map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+
+    let ui_bin = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("notify-notes-ui")))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| std::path::PathBuf::from("notify-notes-ui"));
+
+    std::process::Command::new(&ui_bin)
+        .spawn()
+        .map_err(|e| format!("failed to launch {}: {e}", ui_bin.display()))?;
+    Ok(())
 }
 
 async fn run_single(

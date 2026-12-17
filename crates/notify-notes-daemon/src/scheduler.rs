@@ -127,9 +127,17 @@ impl<C: Clock, N: Notifier> SchedulerEngine<C, N> {
             map.get(&raw.desktop_id).copied()
         };
 
-        let Some((reminder_id, _item_id)) = target else {
+        let Some((reminder_id, item_id)) = target else {
+            if raw.action_key == "open_missed" {
+                let _ = notify_or_launch_ui("open_missed").await;
+            }
             return;
         };
+
+        if raw.action_key == "open" {
+            let _ = notify_or_launch_ui(&format!("open:{item_id}")).await;
+            return;
+        }
 
         let now_utc = self.clock.now_utc();
         let mut store = self.store.lock().await;
@@ -152,5 +160,34 @@ impl<C: Clock, N: Notifier> SchedulerEngine<C, N> {
             info!(action = %raw.action_key, %reminder_id, "handled notification action");
         }
     }
+}
+
+async fn notify_or_launch_ui(command: &str) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    use tokio::net::UnixStream;
+
+    let ui_sock = notify_notes_core::default_ui_socket_path();
+    if let Ok(mut stream) = UnixStream::connect(&ui_sock).await {
+        let mut msg = command.to_string();
+        msg.push('\n');
+        let _ = stream.write_all(msg.as_bytes()).await;
+        return Ok(());
+    }
+
+    // UI is not running (destroyed on close to save memory); launch on demand.
+    let ui_bin = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("notify-notes-ui")))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| std::path::PathBuf::from("notify-notes-ui"));
+
+    let mut cmd = std::process::Command::new(ui_bin);
+    if let Some(id_str) = command.strip_prefix("open:") {
+        cmd.arg("--open").arg(id_str);
+    } else if command == "open_missed" {
+        cmd.arg("--missed");
+    }
+    let _ = cmd.spawn();
+    Ok(())
 }
 

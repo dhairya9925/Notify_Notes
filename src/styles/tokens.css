@@ -1,0 +1,105 @@
+/* Semantic Design Tokens — Notify Notes (GNOME-native light/dark, 8px spacing grid) */
+:root {
+  color-scheme: light;
+  --font-ui: system-ui, -apple-system, "Cantarell", "Noto Sans", sans-serif;
+  --font-prose: system-ui, -apple-system, "Cantarell", "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Source Code Pro", monospace;
+
+  --color-bg: #f6f7f8;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #eef1f4;
+  --color-surface-hover: #e5eaef;
+  --color-fg: #1a202c;
+  --color-fg-muted: #4a5568;
+  --color-border: #d6dce2;
+
+  --color-primary: #0f766e;
+  --color-primary-hover: #0d665f;
+  --color-on-primary: #ffffff;
+  --color-primary-soft: rgba(15, 118, 110, 0.12);
+
+  --color-danger: #c53030;
+  --color-danger-soft: rgba(197, 48, 48, 0.12);
+  --color-on-danger: #ffffff;
+
+  --color-warning: #9a5b00;
+  --color-warning-soft: rgba(180, 110, 0, 0.13);
+
+  --color-ring: #0f766e;
+  --color-scrim: rgba(15, 23, 42, 0.42);
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #1b1c20;
+    --color-surface: #24252b;
+    --color-surface-subtle: #2d2f37;
+    --color-surface-hover: #353842;
+    --color-fg: #f1f5f9;
+    --color-fg-muted: #9ca3af;
+    --color-border: #383a44;
+
+    --color-primary: #2dd4bf;
+    --color-primary-hover: #5eead4;
+    --color-on-primary: #0b1413;
+    --color-primary-soft: rgba(45, 212, 191, 0.15);
+
+    --color-danger: #f87171;
+    --color-danger-soft: rgba(248, 113, 113, 0.16);
+    --color-on-danger: #1f0808;
+
+    --color-warning: #fbbf24;
+    --color-warning-soft: rgba(251, 191, 36, 0.15);
+
+    --color-ring: #2dd4bf;
+    --color-scrim: rgba(0, 0, 0, 0.58);
+
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #1b1c20;
+  --color-surface: #24252b;
+  --color-surface-subtle: #2d2f37;
+  --color-surface-hover: #353842;
+  --color-fg: #f1f5f9;
+  --color-fg-muted: #9ca3af;
+  --color-border: #383a44;
+
+  --color-primary: #2dd4bf;
+  --color-primary-hover: #5eead4;
+  --color-on-primary: #0b1413;
+  --color-primary-soft: rgba(45, 212, 191, 0.15);
+
+  --color-danger: #f87171;
+  --color-danger-soft: rgba(248, 113, 113, 0.16);
+  --color-on-danger: #1f0808;
+
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgba(251, 191, 36, 0.15);
+
+  --color-ring: #2dd4bf;
+  --color-scrim: rgba(0, 0, 0, 0.58);
+
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
+}
+
