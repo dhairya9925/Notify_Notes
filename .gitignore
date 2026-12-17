@@ -1,0 +1,98 @@
+# ==============================================================================
+# Notify Notes — .gitignore
+# Excludes temporary files, one-time seed files, secrets, local app data,
+# and all build / system / application-generated artifacts.
+# ==============================================================================
+
+# --- Secrets, Credentials & Environment Files (PUBLIC REPO) ---
+.env
+.env.*
+!.env.example
+*client_secret*.json
+client_secrets.json
+*oauth*.json
+*credentials*.json
+*.pem
+*.key
+*.p12
+*.kdbx
+
+# --- Local App Data, Databases, Snapshots & Runtime State ---
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+/data/
+/local_data/
+/backups/
+/snapshots/
+*.bak
+*.backup
+*.enc
+
+# --- One-Time Seed Files & Scratch / Test Outputs ---
+/seed/
+/seeds/
+*.seed.*
+*seed_*.json
+*seed_*.sql
+*seed_*.md
+/scratch/
+/tmp/
+/temp/
+*.tmp
+*.temp
+*.log
+*.pid
+*.sock
+
+# --- Rust / Cargo / Tauri Build Artifacts ---
+/target/
+**/target/
+**/*.rs.bk
+*.pdb
+/src-tauri/gen/
+/src-tauri/WixTools/
+*.rpm
+*.deb
+*.AppImage
+*.flatpak
+/.flatpak-builder/
+/repo/
+/build-dir/
+
+# --- Node / pnpm / Frontend Build & Cache ---
+node_modules/
+**/node_modules/
+/dist/
+/build/
+.vite/
+.cache/
+.parcel-cache/
+.turbo/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# --- Python / Helper Scripts / Benchmarks ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- OS & Editor Generated Files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+

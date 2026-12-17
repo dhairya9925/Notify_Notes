@@ -1,0 +1,115 @@
+# Notify Notes
+
+> A fast, lightweight desktop notes and reminders app built specifically for **Fedora Linux (GNOME on Wayland)** — designed so you never miss a reminder, write comfortably in Markdown, and keep safe backups in your own Google Drive.
+
+**Project Status:** Planning & architecture finalized ([Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf)). Application code is being built in phases starting with **Phase 1: Reliable Core**.
+
+---
+
+## What Notify Notes Does (In Plain English)
+
+- **Instant Capture & Clean List:** Keep a clutter-free list of your notes and tasks showing only the title, due date, reminder time, tags, and checklist progress (`3/7`). Click any item to open a clean pop-up editor right over the list.
+- **Reminders You Can Trust:** A tiny background service watches your reminders without draining battery. If your laptop was asleep, hibernated, or turned off when a reminder was due, Notify Notes catches up the moment you log in or wake your computer and shows you what you missed (with **Done**, **Snooze**, and **Open** buttons).
+- **Comfortable Writing:** Write in Markdown with familiar VS Code-style keyboard shortcuts (like copying or moving lines, multi-cursor, and wrapping selected text in quotes or brackets), plus quick templates (`Meeting`, `Daily`, `Bug`).
+- **Drawings & Diagrams (Upcoming):** Sketch directly inside a note with a built-in whiteboard canvas or add Mermaid diagrams in plain text.
+- **Private Google Drive Backup (Upcoming):** Automatically saves encrypted, versioned backups into a `"Notes App Backups"` folder in your Google Drive — and lets you restore them easily inside the app.
+- **Optional Voice Typing (Upcoming):** Dictate notes hands-free using an online speech-to-text API key of your choice (off by default).
+
+---
+
+## Important Things to Know on Fedora (Wayland)
+
+Because Fedora Workstation uses GNOME on Wayland for security, three behaviours work slightly differently than on older systems:
+
+1. **Keyboard Shortcut Brings the App to Front:** Pressing your shortcut brings Notify Notes forward and focuses it (or hides it if it is already open). Apps cannot force themselves permanently on top of all other windows.
+2. **Starts When You Log In:** If enabled in Settings, the lightweight background reminder service starts automatically right after you log into Fedora (nothing runs before login).
+3. **Never Wakes a Sleeping Laptop:** Notify Notes will never wake your laptop in a bag. Reminders due while the computer is off or asleep appear immediately when you wake up or log back in.
+
+---
+
+## Getting Started (Setup Guide)
+
+> **Note:** Pre-built one-click installer packages (`.rpm` and Flatpak) will be provided in **Phase 6**. Until then, you can prepare your Fedora computer using the simple steps below to run or build Notify Notes from source as each phase is released.
+
+### 1. What You Need
+- **Operating System:** Fedora Linux (Workstation Edition with GNOME on Wayland recommended; tested on Fedora 44).
+- **Internet Connection:** Needed only for installing tools, building the app, or using optional Google Drive backup / online voice typing.
+
+### 2. One-Time Computer Setup (Copy & Paste in Terminal)
+
+Open the **Terminal** app on Fedora (press the `Super` key, type `Terminal`, and press `Enter`), then run these steps one by one:
+
+#### Step A: Download this project
+If you do not already have the project folder on your computer:
+
+```bash
+git clone https://github.com/dhairya9925/Notify_Notes.git
+cd Notify_Notes
+```
+
+#### Step B: Install Fedora system libraries needed by the app
+Fedora needs a few standard system packages so the app window, notifications, and secure password storage (GNOME Keyring) work properly. Enter your login password when asked:
+
+```bash
+sudo dnf install -y \
+  gcc gcc-c++ make pkgconf-pkg-config \
+  webkit2gtk4.1-devel gtk3-devel libayatana-appindicator-gtk3-devel \
+  librsvg2-devel openssl-devel sqlite-devel libsecret-devel
+```
+
+#### Step C: Install Rust (powers the fast background reminder service)
+Run this command and press `Enter` when it asks how to proceed (the default option `1` is right):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+After it finishes, reload your terminal settings:
+
+```bash
+source "$HOME/.cargo/env"
+```
+
+#### Step D: Install Node.js and pnpm (powers the visual interface)
+If Node.js or `pnpm` are not installed yet:
+
+```bash
+sudo dnf install -y nodejs
+npm install -g pnpm
+```
+
+You can verify everything is ready by running:
+
+```bash
+rustc --version && cargo --version && node --version && pnpm --version
+```
+
+---
+
+## Development Roadmap
+
+Notify Notes is being built carefully in six phases so the core reminder system is thoroughly tested before adding extras:
+
+| Phase | What Gets Built | Status |
+| :--- | :--- | :--- |
+| **Phase 1: Reliable Core** | Background reminder service, crash-safe SQLite database, autosave, local rolling snapshots, 30-day Trash, missed-reminders catch-up on login/resume, GNOME notifications (`Done` / `Snooze` / `Open`), `systemd` login autostart, simulated-clock & crash tests | Planned next |
+| **Phase 2: Main Experience** | Main list window, single pop-up editor, global shortcut, quick-capture bar (`"Pay rent tomorrow 6pm"`), note templates, CodeMirror editor with VS Code shortcuts, full-text search, tags & pins, Settings | Planned |
+| **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | Planned |
+| **Phase 4: Creative** | Embedded Excalidraw whiteboard canvas, inline Mermaid diagrams, VS Code `keybindings.json` importer | Planned |
+| **Phase 5: Voice Typing** | Optional online speech-to-text dictation (OpenAI-compatible API, off by default) | Planned |
+| **Phase 6: Polish & Packaging** | Visual & accessibility audit, memory benchmarks, `.rpm` and Flatpak installers, clean Fedora VM test | Planned |
+
+---
+
+## Privacy & Data Safety
+
+- **Your notes stay on your computer** by default. There is zero telemetry or tracking.
+- **Passwords, API keys, and Google tokens** are stored in Fedora's built-in **GNOME Keyring**, never in plain text files.
+- **Google Drive backups (Phase 3)** only request permission for the files Notify Notes creates itself (`drive.file`), and are encrypted with your passphrase by default before leaving your computer.
+
+---
+
+## For Contributors
+
+Please read [AGENTS.md](./AGENTS.md) before making changes. It documents the architecture, UI/UX standards, testing requirements (including simulated-clock and fault-injection tests), and repository rules.
+
