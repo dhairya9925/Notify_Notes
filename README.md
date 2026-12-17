@@ -2,7 +2,7 @@
 
 > A fast, lightweight desktop notes and reminders app built specifically for **Fedora Linux (GNOME on Wayland)** — designed so you never miss a reminder, write comfortably in Markdown, and keep safe backups in your own Google Drive.
 
-**Project Status:** **Phases 1–4 (Core, Desktop UI, Backup, Excalidraw & Mermaid & Keybindings Importer) implemented.** Phase 5 (Optional Online Voice Typing) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
+**Project Status:** **Phases 1–5 (Core, Desktop UI, Backup, Excalidraw & Mermaid & Keybindings, Optional Voice Typing) implemented.** Phase 6 (Polish & RPM/Flatpak Packaging) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
 
 ---
 
@@ -166,7 +166,7 @@ Notify Notes is being built carefully in six phases so the core reminder system 
 | **Phase 2: Main Experience** | Main list window, single pop-up editor, global shortcut, quick-capture bar (`"Pay rent tomorrow 6pm"`), note templates, CodeMirror editor with VS Code shortcuts, full-text search, tags & pins, Settings | **Completed** |
 | **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | **Completed** |
 | **Phase 4: Creative** | Embedded Excalidraw whiteboard canvas, inline Mermaid diagrams, VS Code `keybindings.json` importer | **Completed** |
-| **Phase 5: Voice Typing** | Optional online speech-to-text dictation (OpenAI-compatible API, off by default) | Planned |
+| **Phase 5: Voice Typing** | Optional online speech-to-text dictation (OpenAI-compatible API, off by default) | **Completed** |
 | **Phase 6: Polish & Packaging** | Visual & accessibility audit, memory benchmarks, `.rpm` and Flatpak installers, clean Fedora VM test | Planned |
 
 ---

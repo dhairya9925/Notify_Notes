@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { formatShortDateTime, toLocalDatetimeInputValue } from "../lib/dates";
+import type { CodeMirrorEditorHandle } from "../editor/CodeMirrorMarkdownEditor";
 import type {
   Item,
   ItemStatus,
@@ -34,10 +35,21 @@ const LazyExcalidrawWhiteboard = lazy(() =>
   }))
 );
 
+const LazyVoiceDictationButton = lazy(() =>
+  import("./VoiceDictationButton").then((m) => ({
+    default: m.VoiceDictationButton,
+  }))
+);
+
 interface DetailPopupProps {
   item: Item;
   defaultTimezone: string;
   importedKeybindings: MappedKeybinding[];
+  voiceConfig: {
+    enabled: boolean;
+    mode: "toggle" | "push_to_talk";
+    shortcut: string;
+  };
   onItemSaved: (updated: Item) => void;
   onClose: () => void;
   onSoftDelete: (item: Item) => void;
@@ -49,6 +61,7 @@ export function DetailPopup({
   item,
   defaultTimezone,
   importedKeybindings,
+  voiceConfig,
   onItemSaved,
   onClose,
   onSoftDelete,
@@ -72,6 +85,7 @@ export function DetailPopup({
   const [newRemCritical, setNewRemCritical] = useState(false);
 
   const dirtyRef = useRef(false);
+  const editorRef = useRef<CodeMirrorEditorHandle | null>(null);
   const latestDraftRef = useRef({ title, contentMd });
   latestDraftRef.current = { title, contentMd };
 
@@ -315,9 +329,27 @@ export function DetailPopup({
                   </button>
                 ))}
               </div>
-              <span style={{ fontSize: "12px", color: "var(--color-fg-muted)" }}>
-                VS Code shortcuts + Mermaid · Esc closes
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                {voiceConfig.enabled && tab !== "preview" && tab !== "whiteboard" && (
+                  <Suspense fallback={null}>
+                    <LazyVoiceDictationButton
+                      mode={voiceConfig.mode}
+                      shortcut={voiceConfig.shortcut}
+                      onTranscript={(text) => {
+                        if (editorRef.current) {
+                          editorRef.current.insertAtCursor(text);
+                        } else {
+                          dirtyRef.current = true;
+                          setContentMd((prev) => (prev ? `${prev} ${text}` : text));
+                        }
+                      }}
+                    />
+                  </Suspense>
+                )}
+                <span style={{ fontSize: "12px", color: "var(--color-fg-muted)" }}>
+                  VS Code shortcuts + Mermaid · Esc closes
+                </span>
+              </div>
             </div>
 
             {tab === "whiteboard" ? (
@@ -358,6 +390,7 @@ export function DetailPopup({
                       }
                     >
                       <LazyCodeMirrorEditor
+                        ref={editorRef}
                         value={contentMd}
                         ariaLabel="Markdown note editor"
                         customKeybindings={importedKeybindings}

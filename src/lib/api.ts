@@ -69,6 +69,12 @@ function loadDemoState(): DemoState {
       autostart_daemon: false,
       default_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       global_shortcut: "<Super><Alt>n",
+      voice_enabled: false,
+      voice_endpoint_url: "https://api.openai.com/v1/audio/transcriptions",
+      voice_model: "whisper-1",
+      voice_language: "",
+      voice_mode: "toggle",
+      voice_shortcut: "Ctrl+Shift+V",
     },
   };
 }
@@ -575,6 +581,20 @@ export const api = {
     } catch {
       // ignore
     }
+  },
+
+  async setSttApiKey(apiKey: string): Promise<void> {
+    if (isTauriEnv()) return invoke("set_stt_api_key", { apiKey });
+  },
+
+  async hasSttApiKey(): Promise<boolean> {
+    if (isTauriEnv()) return invoke("has_stt_api_key");
+    return false;
+  },
+
+  async transcribeVoicePcm(samples: number[], sampleRate: number): Promise<string> {
+    if (isTauriEnv()) return invoke("transcribe_voice_pcm", { samples, sampleRate });
+    throw new Error("Voice transcription requires the desktop app");
   },
 };
 

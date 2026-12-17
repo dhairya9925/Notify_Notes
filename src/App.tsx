@@ -48,6 +48,12 @@ export function App() {
     autostart_daemon: false,
     default_timezone: "UTC",
     global_shortcut: "<Super><Alt>n",
+    voice_enabled: false,
+    voice_endpoint_url: "https://api.openai.com/v1/audio/transcriptions",
+    voice_model: "whisper-1",
+    voice_language: "",
+    voice_mode: "toggle",
+    voice_shortcut: "Ctrl+Shift+V",
   });
 
   const [section, setSection] = useState<SectionKey>("today");
@@ -701,6 +707,11 @@ export function App() {
           item={selectedItem}
           defaultTimezone={settings.default_timezone}
           importedKeybindings={importedKeybindings}
+          voiceConfig={{
+            enabled: settings.voice_enabled,
+            mode: settings.voice_mode,
+            shortcut: settings.voice_shortcut,
+          }}
           onItemSaved={(updated) => {
             setSelectedItem(updated);
             void refreshAll();

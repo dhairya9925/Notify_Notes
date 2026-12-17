@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
@@ -9,6 +9,10 @@ import { EditorView, drawSelection, highlightActiveLine, keymap, placeholder } f
 import type { MappedKeybinding } from "../lib/types";
 import { vscodeEditorExtension } from "./vscodeKeymap";
 
+export interface CodeMirrorEditorHandle {
+  insertAtCursor: (text: string) => void;
+}
+
 interface CodeMirrorMarkdownEditorProps {
   value: string;
   onChange: (nextValue: string) => void;
@@ -16,16 +20,37 @@ interface CodeMirrorMarkdownEditorProps {
   customKeybindings?: MappedKeybinding[];
 }
 
-export function CodeMirrorMarkdownEditor({
-  value,
-  onChange,
-  ariaLabel,
-  customKeybindings = [],
-}: CodeMirrorMarkdownEditorProps) {
+export const CodeMirrorMarkdownEditor = forwardRef<
+  CodeMirrorEditorHandle,
+  CodeMirrorMarkdownEditorProps
+>(function CodeMirrorMarkdownEditor(
+  { value, onChange, ariaLabel, customKeybindings = [] },
+  ref
+) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertAtCursor(text: string) {
+        const view = viewRef.current;
+        if (!view || !text) return;
+        const { from, to } = view.state.selection.main;
+        const prefix =
+          from > 0 && !/\s/.test(view.state.sliceDoc(from - 1, from)) ? " " : "";
+        const insertStr = `${prefix}${text}`;
+        view.dispatch({
+          changes: { from, to, insert: insertStr },
+          selection: { anchor: from + insertStr.length },
+        });
+        view.focus();
+      },
+    }),
+    []
+  );
 
   useEffect(() => {
     const host = hostRef.current;
@@ -106,5 +131,5 @@ export function CodeMirrorMarkdownEditor({
   }, [value]);
 
   return <div ref={hostRef} className="cm-host" />;
-}
+});
 

@@ -85,6 +85,12 @@ export interface AppSettings {
   autostart_daemon: boolean;
   default_timezone: string;
   global_shortcut: string;
+  voice_enabled: boolean;
+  voice_endpoint_url: string;
+  voice_model: string;
+  voice_language: string;
+  voice_mode: "toggle" | "push_to_talk";
+  voice_shortcut: string;
 }
 
 export interface DaemonStatus {

@@ -6,6 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, RwLock};
 
 use chrono::Utc;
+use notify_notes_backup::{KeyringSecretStore, SecretStore};
 use notify_notes_core::{
     default_config_dir, default_data_dir, default_ui_socket_path, load_templates,
     parse_quick_capture, parse_timezone, parse_vscode_keybindings, AppSettings, BackupStatusInfo,
@@ -13,6 +14,9 @@ use notify_notes_core::{
     DrawingBlob, Item, ItemDrawing, KeybindingsImportReport, MappedKeybinding, MissedReminder,
     NoteTemplate, QuickCaptureResult, Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult,
     SnapshotInfo, UpdateItemInput,
+};
+use notify_notes_stt::{
+    encode_wav_pcm16, transcribe_wav, trim_silence_pcm16, KEYRING_STT_API_KEY,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
@@ -417,6 +421,72 @@ fn save_imported_keybindings(bindings: Vec<MappedKeybinding>) -> Result<(), Stri
 }
 
 #[tauri::command]
+fn set_stt_api_key(api_key: String) -> Result<(), String> {
+    let secrets = KeyringSecretStore;
+    if api_key.trim().is_empty() {
+        secrets
+            .delete_secret(KEYRING_STT_API_KEY)
+            .map_err(|e| e.to_string())
+    } else {
+        secrets
+            .set_secret(KEYRING_STT_API_KEY, api_key.trim())
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+fn has_stt_api_key() -> Result<bool, String> {
+    let secrets = KeyringSecretStore;
+    secrets
+        .get_secret(KEYRING_STT_API_KEY)
+        .map(|opt| opt.is_some())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn transcribe_voice_pcm(
+    samples: Vec<i16>,
+    sample_rate: u32,
+    state: tauri::State<'_, UiRuntimeState>,
+) -> Result<String, String> {
+    let cfg = state
+        .settings
+        .read()
+        .map(|s| s.clone())
+        .map_err(|_| "settings lock poisoned".to_string())?;
+
+    if !cfg.voice_enabled {
+        return Err("Voice typing is disabled in Settings".to_string());
+    }
+
+    let trimmed = trim_silence_pcm16(&samples, sample_rate, 0.015, 160);
+    if trimmed.is_empty() {
+        return Err("No speech detected after silence trimming".to_string());
+    }
+
+    let wav_bytes = encode_wav_pcm16(&trimmed, sample_rate);
+    let api_key = KeyringSecretStore
+        .get_secret(KEYRING_STT_API_KEY)
+        .map_err(|e| e.to_string())?;
+
+    let lang = if cfg.voice_language.trim().is_empty() {
+        None
+    } else {
+        Some(cfg.voice_language.as_str())
+    };
+
+    transcribe_wav(
+        &cfg.voice_endpoint_url,
+        api_key.as_deref(),
+        &cfg.voice_model,
+        lang,
+        &wav_bytes,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn preview_quick_capture(input: String, timezone: String) -> Result<QuickCaptureResult, String> {
     let tz = parse_timezone(&timezone).map_err(|e| e.to_string())?;
     Ok(parse_quick_capture(&input, Utc::now(), tz))
@@ -581,6 +651,9 @@ pub fn run() {
             import_vscode_keybindings_raw,
             get_imported_keybindings,
             save_imported_keybindings,
+            set_stt_api_key,
+            has_stt_api_key,
+            transcribe_voice_pcm,
             preview_quick_capture,
             create_from_quick_capture,
             list_note_templates,

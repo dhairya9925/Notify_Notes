@@ -249,6 +249,18 @@ pub struct AppSettings {
     pub default_timezone: String,
     #[serde(default = "default_shortcut")]
     pub global_shortcut: String,
+    #[serde(default)]
+    pub voice_enabled: bool,
+    #[serde(default = "default_voice_endpoint")]
+    pub voice_endpoint_url: String,
+    #[serde(default = "default_voice_model")]
+    pub voice_model: String,
+    #[serde(default)]
+    pub voice_language: String,
+    #[serde(default = "default_voice_mode")]
+    pub voice_mode: String,
+    #[serde(default = "default_voice_shortcut")]
+    pub voice_shortcut: String,
 }
 
 impl Default for AppSettings {
@@ -260,6 +272,12 @@ impl Default for AppSettings {
             autostart_daemon: false,
             default_timezone: default_tz_string(),
             global_shortcut: default_shortcut(),
+            voice_enabled: false,
+            voice_endpoint_url: default_voice_endpoint(),
+            voice_model: default_voice_model(),
+            voice_language: String::new(),
+            voice_mode: default_voice_mode(),
+            voice_shortcut: default_voice_shortcut(),
         }
     }
 }
@@ -274,6 +292,22 @@ fn default_tz_string() -> String {
 
 fn default_shortcut() -> String {
     "<Super><Alt>n".to_string()
+}
+
+fn default_voice_endpoint() -> String {
+    "https://api.openai.com/v1/audio/transcriptions".to_string()
+}
+
+fn default_voice_model() -> String {
+    "whisper-1".to_string()
+}
+
+fn default_voice_mode() -> String {
+    "toggle".to_string()
+}
+
+fn default_voice_shortcut() -> String {
+    "Ctrl+Shift+V".to_string()
 }
 
 /// Complete serializable data bundle for open Markdown+JSON backups and restores.

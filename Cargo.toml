@@ -4,6 +4,7 @@ members = [
     "crates/notify-notes-core",
     "crates/notify-notes-store",
     "crates/notify-notes-backup",
+    "crates/notify-notes-stt",
     "crates/notify-notes-daemon",
     "crates/notify-notes-cli",
 ]

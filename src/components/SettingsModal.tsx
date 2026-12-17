@@ -19,10 +19,13 @@ export function SettingsModal({
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [status, setStatus] = useState<DaemonStatus | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
+  const [sttKeyInput, setSttKeyInput] = useState("");
+  const [hasSttKey, setHasSttKey] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     void api.daemonStatus().then(setStatus).catch(() => {});
+    void api.hasSttApiKey().then(setHasSttKey).catch(() => {});
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -37,6 +40,9 @@ export function SettingsModal({
     e.preventDefault();
     setSaving(true);
     try {
+      if (sttKeyInput.trim()) {
+        await api.setSttApiKey(sttKeyInput.trim());
+      }
       const msg = await api.saveSettings(draft);
       onSaved(draft, msg);
       onClose();
@@ -187,6 +193,100 @@ export function SettingsModal({
             {shortcutFeedback && (
               <div style={{ fontSize: "12px", color: "var(--color-fg-muted)" }}>
                 {shortcutFeedback}
+              </div>
+            )}
+          </div>
+
+          {/* Optional Online Voice Typing (off by default) */}
+          <div
+            style={{
+              padding: "10px",
+              borderRadius: "var(--radius-sm)",
+              border: "1px solid var(--color-border)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+            }}
+          >
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={draft.voice_enabled}
+                onChange={(e) => setDraft({ ...draft, voice_enabled: e.target.checked })}
+              />
+              <span>Enable online voice typing (off by default)</span>
+            </label>
+            <p style={{ margin: 0, fontSize: "12px", color: "var(--color-fg-muted)" }}>
+              Silence-trimmed audio is sent to your OpenAI-compatible{" "}
+              <code>/v1/audio/transcriptions</code> endpoint when you stop speaking (1–3 s chunked
+              delay). API key is stored in GNOME Keyring.
+            </p>
+            {draft.voice_enabled && (
+              <div style={{ display: "grid", gap: "8px" }}>
+                <label className="field-label">
+                  Transcription Endpoint URL
+                  <input
+                    type="url"
+                    className="text-input"
+                    spellCheck={false}
+                    value={draft.voice_endpoint_url}
+                    onChange={(e) =>
+                      setDraft({ ...draft, voice_endpoint_url: e.target.value })
+                    }
+                  />
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                  <label className="field-label">
+                    Model
+                    <input
+                      type="text"
+                      className="text-input"
+                      spellCheck={false}
+                      value={draft.voice_model}
+                      onChange={(e) => setDraft({ ...draft, voice_model: e.target.value })}
+                    />
+                  </label>
+                  <label className="field-label">
+                    Language (optional ISO code)
+                    <input
+                      type="text"
+                      className="text-input"
+                      spellCheck={false}
+                      placeholder="auto or en…"
+                      value={draft.voice_language}
+                      onChange={(e) => setDraft({ ...draft, voice_language: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                  <label className="field-label">
+                    Dictation Mode
+                    <select
+                      className="select-input"
+                      value={draft.voice_mode}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          voice_mode: e.target.value as AppSettings["voice_mode"],
+                        })
+                      }
+                    >
+                      <option value="toggle">Toggle (press to start/stop)</option>
+                      <option value="push_to_talk">Push-to-talk (hold button)</option>
+                    </select>
+                  </label>
+                  <label className="field-label">
+                    API Key (GNOME Keyring)
+                    <input
+                      type="password"
+                      className="text-input"
+                      autoComplete="off"
+                      placeholder={hasSttKey ? "Saved in keyring (enter to update)…" : "sk-…"}
+                      value={sttKeyInput}
+                      onChange={(e) => setSttKeyInput(e.target.value)}
+                    />
+                  </label>
+                </div>
               </div>
             )}
           </div>
