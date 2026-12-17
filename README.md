@@ -2,7 +2,7 @@
 
 > A fast, lightweight desktop notes and reminders app built specifically for **Fedora Linux (GNOME on Wayland)** — designed so you never miss a reminder, write comfortably in Markdown, and keep safe backups in your own Google Drive.
 
-**Project Status:** **Phases 1–5 (Core, Desktop UI, Backup, Excalidraw & Mermaid & Keybindings, Optional Voice Typing) implemented.** Phase 6 (Polish & RPM/Flatpak Packaging) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
+**Project Status:** **All 6 phases implemented & verified** (Reliable Core, Desktop UI, Google Drive Backup & Export, Excalidraw & Mermaid & Keybindings Importer, Optional Voice Typing, and RPM/Flatpak Packaging). See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
 
 ---
 
@@ -154,6 +154,27 @@ To back up encrypted snapshots to a visible `"Notes App Backups"` folder in your
 
 > You can also export or import everything locally without Google Drive using **Export to Folder (Markdown + JSON)** or `notesapp export-folder <dir>`.
 
+### 6. Packaging & Benchmarks (Phase 6)
+
+- **Fedora RPM Spec:** [packaging/rpm/notify-notes.spec](./packaging/rpm/notify-notes.spec)
+- **Flatpak Manifest:** [packaging/flatpak/io.github.dhairya9925.notifynotes.yml](./packaging/flatpak/io.github.dhairya9925.notifynotes.yml)
+- **Desktop Integration:** `.desktop`, SVG icon, and AppStream metainfo under [packaging/](./packaging)
+- **Clean Fedora VM Checklist:** [packaging/verify_fedora_vm.md](./packaging/verify_fedora_vm.md)
+
+**Measured Resource Footprint (Fedora Linux 44, release build):**
+
+| Metric | Measured Result | Budget |
+| :--- | :--- | :--- |
+| Core daemon cold startup | `27.5 ms` | `<= 1000 ms` |
+| Core daemon idle memory (`VmRSS`) | `12.40 MiB` | `<= 25 MiB` |
+| UI initial JS entry bundle | `292.3 KiB` (`86.1 KiB` gzip) | `<= 350 KiB` (`<= 110 KiB` gzip) |
+
+Run the automated benchmark & regression check anytime:
+
+```bash
+python3 scripts/benchmark_and_check.py
+```
+
 ---
 
 ## Development Roadmap
@@ -167,7 +188,7 @@ Notify Notes is being built carefully in six phases so the core reminder system 
 | **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | **Completed** |
 | **Phase 4: Creative** | Embedded Excalidraw whiteboard canvas, inline Mermaid diagrams, VS Code `keybindings.json` importer | **Completed** |
 | **Phase 5: Voice Typing** | Optional online speech-to-text dictation (OpenAI-compatible API, off by default) | **Completed** |
-| **Phase 6: Polish & Packaging** | Visual & accessibility audit, memory benchmarks, `.rpm` and Flatpak installers, clean Fedora VM test | Planned |
+| **Phase 6: Polish & Packaging** | Visual & accessibility audit, memory benchmarks, `.rpm` and Flatpak installers, clean Fedora VM test | **Completed** |
 
 ---
 

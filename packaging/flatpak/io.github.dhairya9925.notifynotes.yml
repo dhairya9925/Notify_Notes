@@ -1,0 +1,43 @@
+app-id: io.github.dhairya9925.notifynotes
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node22
+command: notify-notes-ui
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.freedesktop.portal.Background
+  - --talk-name=org.freedesktop.portal.GlobalShortcuts
+  - --system-talk-name=org.freedesktop.login1
+  - --filesystem=xdg-run/notify-notes:create
+
+modules:
+  - name: notify-notes
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node22/bin
+      env:
+        CARGO_HOME: /run/build/notify-notes/cargo
+    build-commands:
+      - npm ci --offline || pnpm install --offline
+      - pnpm build
+      - cargo build --release --offline --workspace
+      - cargo build --release --offline --manifest-path src-tauri/Cargo.toml
+      - install -Dm755 target/release/notify-notes-daemon /app/bin/notify-notes-daemon
+      - install -Dm755 target/release/notesapp /app/bin/notesapp
+      - install -Dm755 src-tauri/target/release/notify-notes-ui /app/bin/notify-notes-ui
+      - install -Dm644 packaging/io.github.dhairya9925.notifynotes.desktop /app/share/applications/io.github.dhairya9925.notifynotes.desktop
+      - install -Dm644 packaging/io.github.dhairya9925.notifynotes.metainfo.xml /app/share/metainfo/io.github.dhairya9925.notifynotes.metainfo.xml
+      - install -Dm644 packaging/io.github.dhairya9925.notifynotes.svg /app/share/icons/hicolor/scalable/apps/io.github.dhairya9925.notifynotes.svg
+    sources:
+      - type: dir
+        path: ../..
+

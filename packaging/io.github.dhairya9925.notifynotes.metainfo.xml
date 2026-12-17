@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dhairya9925.notifynotes</id>
+  <name>Notify Notes</name>
+  <summary>Crash-safe notes, Markdown editor, and reliable reminders for GNOME</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      Notify Notes is a lightweight two-process notes and task reminder application built for Fedora Workstation (GNOME on Wayland).
+      An always-on Rust daemon watches reminders with zero polling, catches up immediately on resume or login, and keeps data safe in SQLite WAL with rolling snapshots.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.dhairya9925.notifynotes.desktop</launchable>
+  <url type="homepage">https://github.com/dhairya9925/Notify_Notes</url>
+  <provides>
+    <binary>notify-notes-ui</binary>
+    <binary>notify-notes-daemon</binary>
+    <binary>notesapp</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-17"/>
+  </releases>
+</component>
+

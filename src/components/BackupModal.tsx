@@ -286,7 +286,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                 type="text"
                 className="text-input"
                 spellCheck={false}
-                placeholder="/home/user/Downloads/client_secret_....json…"
+                placeholder="/home/user/Downloads/client_secret_xxx.json…"
                 value={oauthJsonPath}
                 onChange={(e) => setOauthJsonPath(e.target.value)}
               />

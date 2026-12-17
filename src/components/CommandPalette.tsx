@@ -85,15 +85,7 @@ export function CommandPalette({
         aria-modal="true"
         aria-label={mode === "commands" ? "Command Palette" : "Quick Open"}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 14px",
-            borderBottom: "1px solid var(--color-border)",
-          }}
-        >
+        <div className="palette-search-row">
           {mode === "commands" ? (
             <Command size={16} aria-hidden="true" />
           ) : (
@@ -112,13 +104,6 @@ export function CommandPalette({
             placeholder={
               mode === "commands" ? "Type a command…" : "Jump to note or task…"
             }
-            style={{
-              flex: 1,
-              border: "none",
-              background: "transparent",
-              outline: "none",
-              fontSize: "14px",
-            }}
           />
           <button
             type="button"

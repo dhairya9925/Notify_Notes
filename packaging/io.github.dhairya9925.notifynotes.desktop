@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Notify Notes
+GenericName=Notes & Reminders
+Comment=Fast, reliable notes and reminders for Fedora GNOME
+Exec=notify-notes-ui
+Icon=io.github.dhairya9925.notifynotes
+Terminal=false
+Categories=Office;Utility;
+Keywords=notes;tasks;reminders;markdown;todo;
+StartupNotify=true
+StartupWMClass=notify-notes-ui
+
