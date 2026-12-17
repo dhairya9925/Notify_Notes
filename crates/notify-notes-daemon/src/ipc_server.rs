@@ -444,6 +444,45 @@ async fn execute_ipc_command<C: Clock, N: Notifier>(
                 .map(|res| (DaemonResponseData::RestoreResult(res), true))
                 .map_err(Into::into)
         }
+        DaemonCommand::GetDrawing { item_id } => {
+            let store = engine.store().lock().await;
+            store
+                .get_drawing(item_id)
+                .map(|d| (DaemonResponseData::Drawing(d), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::SaveDrawing {
+            item_id,
+            scene_json,
+            svg_preview,
+        } => {
+            let mut store = engine.store().lock().await;
+            store
+                .save_drawing(item_id, scene_json, svg_preview, now_utc)
+                .map(|d| (DaemonResponseData::Drawing(Some(d)), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::DeleteDrawing { item_id } => {
+            let mut store = engine.store().lock().await;
+            store
+                .delete_drawing(item_id)
+                .map(|()| (DaemonResponseData::Unit, false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::SaveDrawingBlob { blob } => {
+            let mut store = engine.store().lock().await;
+            store
+                .save_drawing_blob(blob, now_utc)
+                .map(|()| (DaemonResponseData::Unit, false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::ListDrawingBlobs { item_id } => {
+            let store = engine.store().lock().await;
+            store
+                .list_drawing_blobs(item_id)
+                .map(|blobs| (DaemonResponseData::DrawingBlobs(blobs), false))
+                .map_err(Into::into)
+        }
         DaemonCommand::TriggerToggleUi => {
             info!("received UI toggle signal (UI process integration arrives in Phase 2)");
             Ok((DaemonResponseData::Unit, false))

@@ -6,18 +6,21 @@ import { bracketMatching, defaultHighlightStyle, foldGutter, syntaxHighlighting 
 import { searchKeymap } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
 import { EditorView, drawSelection, highlightActiveLine, keymap, placeholder } from "@codemirror/view";
+import type { MappedKeybinding } from "../lib/types";
 import { vscodeEditorExtension } from "./vscodeKeymap";
 
 interface CodeMirrorMarkdownEditorProps {
   value: string;
   onChange: (nextValue: string) => void;
   ariaLabel: string;
+  customKeybindings?: MappedKeybinding[];
 }
 
 export function CodeMirrorMarkdownEditor({
   value,
   onChange,
   ariaLabel,
+  customKeybindings = [],
 }: CodeMirrorMarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -67,7 +70,7 @@ export function CodeMirrorMarkdownEditor({
         EditorState.allowMultipleSelections.of(true),
         EditorView.lineWrapping,
         placeholder("Write Markdown notes or `- [ ]` checklist items…"),
-        vscodeEditorExtension(),
+        vscodeEditorExtension(customKeybindings),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap]),
         EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
         EditorView.updateListener.of((update) => {

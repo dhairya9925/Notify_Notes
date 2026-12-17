@@ -6,10 +6,16 @@ import type { AppSettings, DaemonStatus } from "../lib/types";
 interface SettingsModalProps {
   settings: AppSettings;
   onSaved: (next: AppSettings, message: string) => void;
+  onOpenKeybindingsImporter: () => void;
   onClose: () => void;
 }
 
-export function SettingsModal({ settings, onSaved, onClose }: SettingsModalProps) {
+export function SettingsModal({
+  settings,
+  onSaved,
+  onOpenKeybindingsImporter,
+  onClose,
+}: SettingsModalProps) {
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [status, setStatus] = useState<DaemonStatus | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
@@ -199,13 +205,27 @@ export function SettingsModal({ settings, onSaved, onClose }: SettingsModalProps
             </div>
           )}
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                onClose();
+                onOpenKeybindingsImporter();
+              }}
+            >
+              <Keyboard size={14} aria-hidden="true" />
+              <span>Import VS Code keybindings.json…</span>
             </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? "Saving…" : "Save Settings"}
-            </button>
+
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button type="button" className="btn" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? "Saving…" : "Save Settings"}
+              </button>
+            </div>
           </div>
         </form>
       </section>

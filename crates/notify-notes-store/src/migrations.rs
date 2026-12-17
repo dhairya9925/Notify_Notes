@@ -93,6 +93,30 @@ CREATE TABLE IF NOT EXISTS reminder_events (
 
 CREATE INDEX IF NOT EXISTS idx_reminder_events_item ON reminder_events(item_id, occurred_at_utc);
 "#,
+},
+Migration {
+    version: 2,
+    name: "drawings_and_blobs",
+    sql: r#"
+CREATE TABLE IF NOT EXISTS item_drawings (
+    item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    scene_json TEXT NOT NULL,
+    svg_preview TEXT NOT NULL DEFAULT '',
+    updated_at_utc TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS drawing_blobs (
+    blob_id TEXT NOT NULL,
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    mime_type TEXT NOT NULL,
+    data BLOB NOT NULL,
+    byte_size INTEGER NOT NULL,
+    created_at_utc TEXT NOT NULL,
+    PRIMARY KEY (item_id, blob_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_drawing_blobs_item ON drawing_blobs(item_id);
+"#,
 }];
 
 /// Runs pending versioned migrations inside transactions.

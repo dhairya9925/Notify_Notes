@@ -1,6 +1,6 @@
 use chrono::{DateTime, Duration, Utc};
 use notify_notes_core::{
-    CreateItemInput, CreateReminderInput, ItemStatus, RecurrenceMode, ReminderState,
+    CreateItemInput, CreateReminderInput, DrawingBlob, ItemStatus, RecurrenceMode, ReminderState,
     UpdateItemInput,
 };
 use notify_notes_store::SqliteStore;
@@ -246,5 +246,91 @@ fn multiple_reminders_snooze_and_recurrence_history() {
         },
         now + Duration::minutes(35),
     );
+}
+
+#[test]
+fn drawings_separate_blobs_cap_and_v1_to_v2_pre_migration_backup() {
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("legacy.db");
+    let snaps_dir = dir.path().join("snapshots");
+    let now = t("2026-12-17T14:00:00Z");
+
+    // Simulate an existing v1 database before v2 migration runs.
+    {
+        let conn = Connection::open(&db_path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at_utc TEXT NOT NULL);
+             INSERT INTO schema_migrations (version, name, applied_at_utc) VALUES (1, 'initial_schema', '2026-12-17T10:00:00Z');
+             CREATE TABLE items (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, content_md TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL, is_pinned INTEGER NOT NULL DEFAULT 0,
+                tags_json TEXT NOT NULL DEFAULT '[]', tags_text TEXT NOT NULL DEFAULT '',
+                due_at_utc TEXT, checklist_done INTEGER NOT NULL DEFAULT 0, checklist_total INTEGER NOT NULL DEFAULT 0,
+                created_at_utc TEXT NOT NULL, updated_at_utc TEXT NOT NULL, completed_at_utc TEXT, deleted_at_utc TEXT
+             );
+             CREATE VIRTUAL TABLE items_fts USING fts5(title, content_md, tags_text, content='items', content_rowid='rowid');
+             CREATE TABLE reminders (
+                id TEXT PRIMARY KEY, item_id TEXT NOT NULL, trigger_at_utc TEXT NOT NULL,
+                timezone TEXT NOT NULL, rrule TEXT, recurrence_mode TEXT NOT NULL, state TEXT NOT NULL,
+                fired_at_utc TEXT, snoozed_until_utc TEXT, acknowledged_at_utc TEXT,
+                is_critical INTEGER NOT NULL DEFAULT 0, created_at_utc TEXT NOT NULL, updated_at_utc TEXT NOT NULL
+             );
+             CREATE TABLE reminder_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, reminder_id TEXT NOT NULL, item_id TEXT NOT NULL,
+                event_type TEXT NOT NULL, detail TEXT, occurred_at_utc TEXT NOT NULL
+             );",
+        )
+        .unwrap();
+    }
+
+    let mut store = SqliteStore::open(&db_path, &snaps_dir, now).unwrap();
+    // Automatic pre-migration backup v1->v2 must exist.
+    let snaps = store.list_snapshots().unwrap();
+    assert!(snaps
+        .iter()
+        .any(|s| s.filename.starts_with("pre-migration-v1-to-v2-")));
+
+    let item = store
+        .create_item(
+            CreateItemInput {
+                title: "Architecture Sketch".into(),
+                content_md: "".into(),
+                status: ItemStatus::Note,
+                is_pinned: false,
+                tags: vec![],
+                due_at_utc: None,
+            },
+            now,
+        )
+        .unwrap();
+
+    store
+        .save_drawing(
+            item.id,
+            r#"{"elements":[{"type":"rectangle"}]}"#.into(),
+            "<svg></svg>".into(),
+            now,
+        )
+        .unwrap();
+
+    store
+        .save_drawing_blob(
+            DrawingBlob {
+                blob_id: "img-1".into(),
+                item_id: item.id,
+                mime_type: "image/png".into(),
+                data_b64: "AQIDBA==".into(),
+                byte_size: 4,
+            },
+            now,
+        )
+        .unwrap();
+
+    assert!(store.get_drawing(item.id).unwrap().is_some());
+    assert_eq!(store.list_drawing_blobs(item.id).unwrap().len(), 1);
+
+    let bundle = store.export_backup_bundle(now).unwrap();
+    assert_eq!(bundle.drawings.len(), 1);
+    assert_eq!(bundle.drawing_blobs.len(), 1);
 }
 

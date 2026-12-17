@@ -284,6 +284,10 @@ pub struct BackupBundle {
     pub items: Vec<Item>,
     pub reminders: Vec<Reminder>,
     pub events: Vec<ReminderEvent>,
+    #[serde(default)]
+    pub drawings: Vec<ItemDrawing>,
+    #[serde(default)]
+    pub drawing_blobs: Vec<DrawingBlob>,
 }
 
 /// Metadata for a versioned backup stored remotely (e.g., Google Drive).
@@ -317,5 +321,24 @@ pub struct RestoreResult {
     pub restored_items: usize,
     pub restored_reminders: usize,
     pub safety_snapshot: Option<SnapshotInfo>,
+}
+
+/// Embedded Excalidraw whiteboard canvas attached to a note (compact JSON + SVG preview).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemDrawing {
+    pub item_id: Uuid,
+    pub scene_json: String,
+    pub svg_preview: String,
+    pub updated_at_utc: DateTime<Utc>,
+}
+
+/// Image binary blob referenced by an item's Excalidraw scene, stored separately in SQLite.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrawingBlob {
+    pub blob_id: String,
+    pub item_id: Uuid,
+    pub mime_type: String,
+    pub data_b64: String,
+    pub byte_size: usize,
 }
 

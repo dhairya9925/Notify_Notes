@@ -23,6 +23,8 @@ export default defineConfig({
             "@codemirror/autocomplete",
           ],
           markdown: ["marked", "dompurify"],
+          excalidraw: ["@excalidraw/excalidraw"],
+          mermaid: ["mermaid"],
         },
       },
     },

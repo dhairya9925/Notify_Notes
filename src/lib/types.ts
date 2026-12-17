@@ -138,3 +138,40 @@ export interface RestoreResult {
   safety_snapshot: SnapshotInfo | null;
 }
 
+export interface ItemDrawing {
+  item_id: string;
+  scene_json: string;
+  svg_preview: string;
+  updated_at_utc: string;
+}
+
+export interface DrawingBlob {
+  blob_id: string;
+  item_id: string;
+  mime_type: string;
+  data_b64: string;
+  byte_size: number;
+}
+
+export interface MappedKeybinding {
+  vscode_command: string;
+  editor_action: string;
+  raw_key: string;
+  codemirror_key: string;
+  has_desktop_conflict: boolean;
+  conflict_reason: string | null;
+  enabled: boolean;
+}
+
+export interface UnmappedKeybinding {
+  raw_key: string;
+  vscode_command: string;
+  reason: string;
+}
+
+export interface KeybindingsImportReport {
+  mapped: MappedKeybinding[];
+  unmapped: UnmappedKeybinding[];
+  conflicts_count: number;
+}
+

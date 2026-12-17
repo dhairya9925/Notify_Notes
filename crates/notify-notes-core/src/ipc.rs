@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::{
-    BackupStatusInfo, CreateItemInput, CreateReminderInput, DaemonStatus, Item, MissedReminder,
-    Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult, SnapshotInfo, UpdateItemInput,
+    BackupStatusInfo, CreateItemInput, CreateReminderInput, DaemonStatus, DrawingBlob, Item,
+    ItemDrawing, MissedReminder, Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult,
+    SnapshotInfo, UpdateItemInput,
 };
 
 /// IPC request envelope sent from UI/CLI to the single-writer core daemon.
@@ -107,6 +108,23 @@ pub enum DaemonCommand {
         src_path: String,
         passphrase: Option<String>,
     },
+    GetDrawing {
+        item_id: Uuid,
+    },
+    SaveDrawing {
+        item_id: Uuid,
+        scene_json: String,
+        svg_preview: String,
+    },
+    DeleteDrawing {
+        item_id: Uuid,
+    },
+    SaveDrawingBlob {
+        blob: DrawingBlob,
+    },
+    ListDrawingBlobs {
+        item_id: Uuid,
+    },
     TriggerToggleUi,
     Shutdown,
 }
@@ -165,6 +183,8 @@ pub enum DaemonResponseData {
     RemoteBackup(RemoteBackupEntry),
     RestoreResult(RestoreResult),
     ExportedCount(usize),
+    Drawing(Option<ItemDrawing>),
+    DrawingBlobs(Vec<DrawingBlob>),
     PurgedCount(usize),
     Unit,
 }

@@ -3,8 +3,12 @@ import type {
   AppSettings,
   BackupStatusInfo,
   DaemonStatus,
+  DrawingBlob,
   Item,
+  ItemDrawing,
   ItemStatus,
+  KeybindingsImportReport,
+  MappedKeybinding,
   MissedReminder,
   NoteTemplate,
   QuickCaptureResult,
@@ -475,6 +479,102 @@ export const api = {
   ): Promise<RestoreResult> {
     if (isTauriEnv()) return invoke("import_archive", { srcPath, passphrase });
     throw new Error("Archive import requires the desktop daemon");
+  },
+
+  async getDrawing(itemId: string): Promise<ItemDrawing | null> {
+    if (isTauriEnv()) return invoke("get_drawing", { itemId });
+    try {
+      const raw = localStorage.getItem(`nn_drawing_${itemId}`);
+      return raw ? (JSON.parse(raw) as ItemDrawing) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async saveDrawing(
+    itemId: string,
+    sceneJson: string,
+    svgPreview: string
+  ): Promise<ItemDrawing | null> {
+    if (isTauriEnv()) return invoke("save_drawing", { itemId, sceneJson, svgPreview });
+    const rec: ItemDrawing = {
+      item_id: itemId,
+      scene_json: sceneJson,
+      svg_preview: svgPreview,
+      updated_at_utc: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(`nn_drawing_${itemId}`, JSON.stringify(rec));
+    } catch {
+      // ignore
+    }
+    return rec;
+  },
+
+  async deleteDrawing(itemId: string): Promise<void> {
+    if (isTauriEnv()) return invoke("delete_drawing", { itemId });
+    try {
+      localStorage.removeItem(`nn_drawing_${itemId}`);
+    } catch {
+      // ignore
+    }
+  },
+
+  async saveDrawingBlob(blob: DrawingBlob): Promise<void> {
+    if (isTauriEnv()) return invoke("save_drawing_blob", { blob });
+    try {
+      localStorage.setItem(`nn_blob_${blob.item_id}_${blob.blob_id}`, JSON.stringify(blob));
+    } catch {
+      // ignore
+    }
+  },
+
+  async listDrawingBlobs(itemId: string): Promise<DrawingBlob[]> {
+    if (isTauriEnv()) return invoke("list_drawing_blobs", { itemId });
+    const blobs: DrawingBlob[] = [];
+    try {
+      const prefix = `nn_blob_${itemId}_`;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(prefix)) {
+          const val = localStorage.getItem(k);
+          if (val) blobs.push(JSON.parse(val) as DrawingBlob);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return blobs;
+  },
+
+  async importVscodeKeybindingsFile(filePath: string): Promise<KeybindingsImportReport> {
+    if (isTauriEnv()) return invoke("import_vscode_keybindings_file", { filePath });
+    throw new Error("Reading local files by path requires the desktop app; paste JSONC below instead");
+  },
+
+  async importVscodeKeybindingsRaw(rawJsonc: string): Promise<KeybindingsImportReport> {
+    if (isTauriEnv()) return invoke("import_vscode_keybindings_raw", { rawJsonc });
+    const { parseVscodeKeybindingsBrowser } = await import("../editor/vscodeKeymap");
+    return parseVscodeKeybindingsBrowser(rawJsonc);
+  },
+
+  async getImportedKeybindings(): Promise<MappedKeybinding[]> {
+    if (isTauriEnv()) return invoke("get_imported_keybindings");
+    try {
+      const raw = localStorage.getItem("nn_imported_keybindings");
+      return raw ? (JSON.parse(raw) as MappedKeybinding[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async saveImportedKeybindings(bindings: MappedKeybinding[]): Promise<void> {
+    if (isTauriEnv()) return invoke("save_imported_keybindings", { bindings });
+    try {
+      localStorage.setItem("nn_imported_keybindings", JSON.stringify(bindings));
+    } catch {
+      // ignore
+    }
   },
 };
 

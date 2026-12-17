@@ -112,11 +112,13 @@ pub fn import_from_folder(src_dir: &Path) -> Result<BackupBundle, BackupError> {
     }
 
     Ok(BackupBundle {
-        version: 1,
+        version: 2,
         exported_at_utc: Utc::now(),
         items,
         reminders: Vec::new(),
         events: Vec::new(),
+        drawings: Vec::new(),
+        drawing_blobs: Vec::new(),
     })
 }
 

@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, Duration, Utc};
 use notify_notes_core::{
     count_checklist, next_occurrence_utc, parse_timezone, validate_rrule, BackupBundle,
-    ChecklistProgress, CoreError, CreateItemInput, CreateReminderInput, Item, ItemStatus,
-    MissedReminder, RecurrenceMode, Reminder, ReminderEvent, ReminderState, RestoreResult,
-    SnapshotInfo, UpdateItemInput,
+    ChecklistProgress, CoreError, CreateItemInput, CreateReminderInput, DrawingBlob, Item,
+    ItemDrawing, ItemStatus, MissedReminder, RecurrenceMode, Reminder, ReminderEvent,
+    ReminderState, RestoreResult, SnapshotInfo, UpdateItemInput,
 };
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use tracing::info;
@@ -16,6 +16,7 @@ use crate::migrations::{create_sqlite_backup, run_migrations};
 
 const DEFAULT_MAX_ROLLING_SNAPSHOTS: usize = 15;
 const TRASH_RETENTION_DAYS: i64 = 30;
+const MAX_DRAWING_BLOB_BYTES: usize = 5 * 1024 * 1024;
 
 /// Single-writer SQLite persistence engine for Notify Notes.
 pub struct SqliteStore {
@@ -1009,12 +1010,60 @@ impl SqliteStore {
             });
         }
 
+        let mut drawings_stmt = self.conn.prepare(
+            "SELECT item_id, scene_json, svg_preview, updated_at_utc FROM item_drawings",
+        )?;
+        let drawing_rows = drawings_stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })?;
+        let mut drawings = Vec::new();
+        for row in drawing_rows {
+            let (item_id_s, scene_json, svg_preview, updated_s) = row?;
+            drawings.push(ItemDrawing {
+                item_id: parse_uuid("item_id", &item_id_s)?,
+                scene_json,
+                svg_preview,
+                updated_at_utc: parse_dt("updated_at_utc", &updated_s)?,
+            });
+        }
+
+        let mut blobs_stmt = self.conn.prepare(
+            "SELECT blob_id, item_id, mime_type, data, byte_size FROM drawing_blobs",
+        )?;
+        let blob_rows = blobs_stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Vec<u8>>(3)?,
+                row.get::<_, i64>(4)?,
+            ))
+        })?;
+        let mut drawing_blobs = Vec::new();
+        for row in blob_rows {
+            let (blob_id, item_id_s, mime_type, bytes, byte_size) = row?;
+            drawing_blobs.push(DrawingBlob {
+                blob_id,
+                item_id: parse_uuid("item_id", &item_id_s)?,
+                mime_type,
+                data_b64: encode_hex_or_b64(&bytes),
+                byte_size: byte_size.max(0) as usize,
+            });
+        }
+
         Ok(BackupBundle {
-            version: 1,
+            version: 2,
             exported_at_utc: now_utc,
             items,
             reminders,
             events,
+            drawings,
+            drawing_blobs,
         })
     }
 
@@ -1030,6 +1079,8 @@ impl SqliteStore {
         };
 
         let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM drawing_blobs", [])?;
+        tx.execute("DELETE FROM item_drawings", [])?;
         tx.execute("DELETE FROM reminder_events", [])?;
         tx.execute("DELETE FROM reminders", [])?;
         tx.execute("DELETE FROM items", [])?;
@@ -1104,6 +1155,35 @@ impl SqliteStore {
             )?;
         }
 
+        for drawing in &bundle.drawings {
+            tx.execute(
+                "INSERT INTO item_drawings (item_id, scene_json, svg_preview, updated_at_utc)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    drawing.item_id.to_string(),
+                    drawing.scene_json,
+                    drawing.svg_preview,
+                    drawing.updated_at_utc.to_rfc3339(),
+                ],
+            )?;
+        }
+
+        for blob in &bundle.drawing_blobs {
+            let decoded = decode_hex_or_b64(&blob.data_b64)?;
+            tx.execute(
+                "INSERT INTO drawing_blobs (blob_id, item_id, mime_type, data, byte_size, created_at_utc)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    blob.blob_id,
+                    blob.item_id.to_string(),
+                    blob.mime_type,
+                    decoded,
+                    blob.byte_size as i64,
+                    now_utc.to_rfc3339(),
+                ],
+            )?;
+        }
+
         tx.execute("INSERT INTO items_fts(items_fts) VALUES ('rebuild')", [])?;
         tx.commit()?;
 
@@ -1112,6 +1192,144 @@ impl SqliteStore {
             restored_reminders: bundle.reminders.len(),
             safety_snapshot,
         })
+    }
+
+    // -------------------------------------------------------------------------
+    // Whiteboard Drawings & Separate Image Blobs (Phase 4)
+    // -------------------------------------------------------------------------
+
+    pub fn get_drawing(&self, item_id: Uuid) -> Result<Option<ItemDrawing>, StoreError> {
+        let row = self
+            .conn
+            .query_row(
+                "SELECT item_id, scene_json, svg_preview, updated_at_utc
+                 FROM item_drawings WHERE item_id = ?1",
+                params![item_id.to_string()],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                    ))
+                },
+            )
+            .optional()?;
+
+        match row {
+            Some((id_s, scene_json, svg_preview, upd_s)) => Ok(Some(ItemDrawing {
+                item_id: parse_uuid("item_id", &id_s)?,
+                scene_json,
+                svg_preview,
+                updated_at_utc: parse_dt("updated_at_utc", &upd_s)?,
+            })),
+            None => Ok(None),
+        }
+    }
+
+    pub fn save_drawing(
+        &mut self,
+        item_id: Uuid,
+        scene_json: String,
+        svg_preview: String,
+        now_utc: DateTime<Utc>,
+    ) -> Result<ItemDrawing, StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO item_drawings (item_id, scene_json, svg_preview, updated_at_utc)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(item_id) DO UPDATE SET
+                 scene_json = excluded.scene_json,
+                 svg_preview = excluded.svg_preview,
+                 updated_at_utc = excluded.updated_at_utc",
+            params![
+                item_id.to_string(),
+                scene_json,
+                svg_preview,
+                now_utc.to_rfc3339()
+            ],
+        )?;
+        tx.commit()?;
+
+        self.get_drawing(item_id)?
+            .ok_or_else(|| StoreError::Core(CoreError::NotFound(format!("drawing {item_id}"))))
+    }
+
+    pub fn delete_drawing(&mut self, item_id: Uuid) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "DELETE FROM drawing_blobs WHERE item_id = ?1",
+            params![item_id.to_string()],
+        )?;
+        tx.execute(
+            "DELETE FROM item_drawings WHERE item_id = ?1",
+            params![item_id.to_string()],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn save_drawing_blob(
+        &mut self,
+        blob: DrawingBlob,
+        now_utc: DateTime<Utc>,
+    ) -> Result<(), StoreError> {
+        let decoded = decode_hex_or_b64(&blob.data_b64)?;
+        if decoded.len() > MAX_DRAWING_BLOB_BYTES {
+            return Err(CoreError::Validation(format!(
+                "drawing image blob exceeds {} MiB cap ({} bytes)",
+                MAX_DRAWING_BLOB_BYTES / (1024 * 1024),
+                decoded.len()
+            ))
+            .into());
+        }
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO drawing_blobs (blob_id, item_id, mime_type, data, byte_size, created_at_utc)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(item_id, blob_id) DO UPDATE SET
+                 mime_type = excluded.mime_type,
+                 data = excluded.data,
+                 byte_size = excluded.byte_size",
+            params![
+                blob.blob_id,
+                blob.item_id.to_string(),
+                blob.mime_type,
+                decoded,
+                blob.byte_size as i64,
+                now_utc.to_rfc3339()
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn list_drawing_blobs(&self, item_id: Uuid) -> Result<Vec<DrawingBlob>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT blob_id, item_id, mime_type, data, byte_size
+             FROM drawing_blobs WHERE item_id = ?1",
+        )?;
+        let rows = stmt.query_map(params![item_id.to_string()], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Vec<u8>>(3)?,
+                row.get::<_, i64>(4)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (blob_id, item_id_s, mime_type, bytes, byte_size) = row?;
+            out.push(DrawingBlob {
+                blob_id,
+                item_id: parse_uuid("item_id", &item_id_s)?,
+                mime_type,
+                data_b64: encode_hex_or_b64(&bytes),
+                byte_size: byte_size.max(0) as usize,
+            });
+        }
+        Ok(out)
     }
 }
 
@@ -1316,5 +1534,61 @@ fn sanitize_label(s: &str) -> String {
         .collect::<String>()
         .trim_matches('-')
         .to_string()
+}
+
+const B64_ALPHA: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn encode_hex_or_b64(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(B64_ALPHA[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(B64_ALPHA[((triple >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            B64_ALPHA[((triple >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            B64_ALPHA[(triple & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn decode_hex_or_b64(input: &str) -> Result<Vec<u8>, StoreError> {
+    let clean: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if clean.len() % 4 != 0 {
+        return Err(CoreError::Validation("invalid base64 blob length".to_string()).into());
+    }
+    let mut out = Vec::with_capacity((clean.len() / 4) * 3);
+    for chunk in clean.chunks(4) {
+        let mut vals = [0u32; 4];
+        let mut pad = 0usize;
+        for (idx, &ch) in chunk.iter().enumerate() {
+            if ch == b'=' {
+                pad += 1;
+                vals[idx] = 0;
+            } else if let Some(pos) = B64_ALPHA.iter().position(|&a| a == ch) {
+                vals[idx] = pos as u32;
+            } else {
+                return Err(CoreError::Validation("invalid base64 blob character".to_string()).into());
+            }
+        }
+        let triple = (vals[0] << 18) | (vals[1] << 12) | (vals[2] << 6) | vals[3];
+        out.push(((triple >> 16) & 0xFF) as u8);
+        if pad < 2 {
+            out.push(((triple >> 8) & 0xFF) as u8);
+        }
+        if pad == 0 {
+            out.push((triple & 0xFF) as u8);
+        }
+    }
+    Ok(out)
 }
 

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   BellPlus,
   Check,
   Maximize2,
   Minimize2,
+  PenTool,
   Pin,
   SkipForward,
   Trash2,
@@ -11,14 +12,15 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { formatShortDateTime, toLocalDatetimeInputValue } from "../lib/dates";
-import { renderSafeMarkdown } from "../lib/markdown";
 import type {
   Item,
   ItemStatus,
+  MappedKeybinding,
   RecurrenceMode,
   Reminder,
   ReminderEvent,
 } from "../lib/types";
+import { MarkdownPreviewPane } from "./MarkdownPreviewPane";
 
 const LazyCodeMirrorEditor = lazy(() =>
   import("../editor/CodeMirrorMarkdownEditor").then((m) => ({
@@ -26,19 +28,27 @@ const LazyCodeMirrorEditor = lazy(() =>
   }))
 );
 
+const LazyExcalidrawWhiteboard = lazy(() =>
+  import("./ExcalidrawWhiteboard").then((m) => ({
+    default: m.ExcalidrawWhiteboard,
+  }))
+);
+
 interface DetailPopupProps {
   item: Item;
   defaultTimezone: string;
+  importedKeybindings: MappedKeybinding[];
   onItemSaved: (updated: Item) => void;
   onClose: () => void;
   onSoftDelete: (item: Item) => void;
 }
 
-type EditorTab = "edit" | "split" | "preview";
+type EditorTab = "edit" | "split" | "preview" | "whiteboard";
 
 export function DetailPopup({
   item,
   defaultTimezone,
+  importedKeybindings,
   onItemSaved,
   onClose,
   onSoftDelete,
@@ -171,8 +181,6 @@ export function DetailPopup({
     await loadSideData(item.id);
   };
 
-  const previewHtml = useMemo(() => renderSafeMarkdown(contentMd), [contentMd]);
-
   return (
     <div
       className="popup-scrim"
@@ -284,7 +292,7 @@ export function DetailPopup({
           <div className="detail-editor-pane">
             <div className="detail-editor-toolbar">
               <div style={{ display: "flex", gap: "4px" }} role="tablist" aria-label="Editor view">
-                {(["edit", "split", "preview"] as const).map((mode) => (
+                {(["edit", "split", "preview", "whiteboard"] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
@@ -294,62 +302,78 @@ export function DetailPopup({
                     style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
                     onClick={() => setTab(mode)}
                   >
-                    {mode === "edit" ? "Write" : mode === "split" ? "Split" : "Preview"}
+                    {mode === "whiteboard" && <PenTool size={12} aria-hidden="true" />}
+                    <span>
+                      {mode === "edit"
+                        ? "Write"
+                        : mode === "split"
+                          ? "Split"
+                          : mode === "preview"
+                            ? "Preview"
+                            : "Whiteboard"}
+                    </span>
                   </button>
                 ))}
               </div>
               <span style={{ fontSize: "12px", color: "var(--color-fg-muted)" }}>
-                VS Code shortcuts active · Esc closes
+                VS Code shortcuts + Mermaid · Esc closes
               </span>
             </div>
 
-            <div
-              style={{
-                flex: 1,
-                minHeight: 0,
-                display: "grid",
-                gridTemplateColumns: tab === "split" ? "1fr 1fr" : "1fr",
-              }}
-            >
-              {tab !== "preview" && (
-                <div
-                  style={{
-                    minHeight: 0,
-                    display: "flex",
-                    borderRight:
-                      tab === "split" ? "1px solid var(--color-border)" : "none",
-                  }}
+            {tab === "whiteboard" ? (
+              <div style={{ flex: 1, minHeight: 0 }}>
+                <Suspense
+                  fallback={
+                    <div style={{ padding: "16px", color: "var(--color-fg-muted)" }}>
+                      Loading Excalidraw whiteboard…
+                    </div>
+                  }
                 >
-                  <Suspense
-                    fallback={
-                      <div style={{ padding: "16px", color: "var(--color-fg-muted)" }}>
-                        Loading editor…
-                      </div>
-                    }
+                  <LazyExcalidrawWhiteboard itemId={item.id} itemTitle={title} />
+                </Suspense>
+              </div>
+            ) : (
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  display: "grid",
+                  gridTemplateColumns: tab === "split" ? "1fr 1fr" : "1fr",
+                }}
+              >
+                {tab !== "preview" && (
+                  <div
+                    style={{
+                      minHeight: 0,
+                      display: "flex",
+                      borderRight:
+                        tab === "split" ? "1px solid var(--color-border)" : "none",
+                    }}
                   >
-                    <LazyCodeMirrorEditor
-                      value={contentMd}
-                      ariaLabel="Markdown note editor"
-                      onChange={(next) => {
-                        dirtyRef.current = true;
-                        setSaveState("idle");
-                        setContentMd(next);
-                      }}
-                    />
-                  </Suspense>
-                </div>
-              )}
+                    <Suspense
+                      fallback={
+                        <div style={{ padding: "16px", color: "var(--color-fg-muted)" }}>
+                          Loading editor…
+                        </div>
+                      }
+                    >
+                      <LazyCodeMirrorEditor
+                        value={contentMd}
+                        ariaLabel="Markdown note editor"
+                        customKeybindings={importedKeybindings}
+                        onChange={(next) => {
+                          dirtyRef.current = true;
+                          setSaveState("idle");
+                          setContentMd(next);
+                        }}
+                      />
+                    </Suspense>
+                  </div>
+                )}
 
-              {tab !== "edit" && (
-                <div
-                  className="markdown-preview"
-                  aria-label="Markdown preview"
-                  dangerouslySetInnerHTML={{
-                    __html: previewHtml || "<p><em>Nothing written yet.</em></p>",
-                  }}
-                />
-              )}
-            </div>
+                {tab !== "edit" && <MarkdownPreviewPane markdown={contentMd} />}
+              </div>
+            )}
           </div>
 
           <aside className="detail-side-pane" aria-label="Details and reminders">

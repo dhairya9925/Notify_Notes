@@ -7,10 +7,12 @@ use std::sync::{Arc, RwLock};
 
 use chrono::Utc;
 use notify_notes_core::{
-    default_data_dir, default_ui_socket_path, load_templates, parse_quick_capture, parse_timezone,
-    AppSettings, BackupStatusInfo, CreateItemInput, CreateReminderInput, DaemonCommand,
-    DaemonResponseData, DaemonStatus, Item, MissedReminder, NoteTemplate, QuickCaptureResult,
-    Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult, SnapshotInfo, UpdateItemInput,
+    default_config_dir, default_data_dir, default_ui_socket_path, load_templates,
+    parse_quick_capture, parse_timezone, parse_vscode_keybindings, AppSettings, BackupStatusInfo,
+    CreateItemInput, CreateReminderInput, DaemonCommand, DaemonResponseData, DaemonStatus,
+    DrawingBlob, Item, ItemDrawing, KeybindingsImportReport, MappedKeybinding, MissedReminder,
+    NoteTemplate, QuickCaptureResult, Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult,
+    SnapshotInfo, UpdateItemInput,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
@@ -336,6 +338,85 @@ async fn import_archive(
 }
 
 #[tauri::command]
+async fn get_drawing(item_id: Uuid) -> Result<Option<ItemDrawing>, String> {
+    match send_daemon_command(DaemonCommand::GetDrawing { item_id }).await? {
+        DaemonResponseData::Drawing(d) => Ok(d),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn save_drawing(
+    item_id: Uuid,
+    scene_json: String,
+    svg_preview: String,
+) -> Result<Option<ItemDrawing>, String> {
+    match send_daemon_command(DaemonCommand::SaveDrawing {
+        item_id,
+        scene_json,
+        svg_preview,
+    })
+    .await?
+    {
+        DaemonResponseData::Drawing(d) => Ok(d),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn delete_drawing(item_id: Uuid) -> Result<(), String> {
+    let _ = send_daemon_command(DaemonCommand::DeleteDrawing { item_id }).await?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn save_drawing_blob(blob: DrawingBlob) -> Result<(), String> {
+    let _ = send_daemon_command(DaemonCommand::SaveDrawingBlob { blob }).await?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn list_drawing_blobs(item_id: Uuid) -> Result<Vec<DrawingBlob>, String> {
+    match send_daemon_command(DaemonCommand::ListDrawingBlobs { item_id }).await? {
+        DaemonResponseData::DrawingBlobs(blobs) => Ok(blobs),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+fn import_vscode_keybindings_file(file_path: String) -> Result<KeybindingsImportReport, String> {
+    let raw = std::fs::read_to_string(&file_path)
+        .map_err(|e| format!("could not read {file_path}: {e}"))?;
+    parse_vscode_keybindings(&raw).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_vscode_keybindings_raw(raw_jsonc: String) -> Result<KeybindingsImportReport, String> {
+    parse_vscode_keybindings(&raw_jsonc).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_imported_keybindings() -> Vec<MappedKeybinding> {
+    let path = default_config_dir().join("imported_keybindings.json");
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+#[tauri::command]
+fn save_imported_keybindings(bindings: Vec<MappedKeybinding>) -> Result<(), String> {
+    let dir = default_config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("imported_keybindings.json");
+    let tmp = path.with_extension("json.tmp");
+    let json = serde_json::to_string_pretty(&bindings).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 fn preview_quick_capture(input: String, timezone: String) -> Result<QuickCaptureResult, String> {
     let tz = parse_timezone(&timezone).map_err(|e| e.to_string())?;
     Ok(parse_quick_capture(&input, Utc::now(), tz))
@@ -491,6 +572,15 @@ pub fn run() {
             import_from_folder,
             export_archive,
             import_archive,
+            get_drawing,
+            save_drawing,
+            delete_drawing,
+            save_drawing_blob,
+            list_drawing_blobs,
+            import_vscode_keybindings_file,
+            import_vscode_keybindings_raw,
+            get_imported_keybindings,
+            save_imported_keybindings,
             preview_quick_capture,
             create_from_quick_capture,
             list_note_templates,

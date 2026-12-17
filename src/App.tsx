@@ -19,6 +19,7 @@ import {
 import { BackupModal } from "./components/BackupModal";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import { DetailPopup } from "./components/DetailPopup";
+import { KeybindingsImporterModal } from "./components/KeybindingsImporterModal";
 import { QuickCaptureModal } from "./components/QuickCaptureModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { ShortcutsModal } from "./components/ShortcutsModal";
@@ -28,6 +29,7 @@ import { formatLateness, formatShortDateTime, isTodayUtc } from "./lib/dates";
 import type {
   AppSettings,
   Item,
+  MappedKeybinding,
   MissedReminder,
   NoteTemplate,
 } from "./lib/types";
@@ -58,6 +60,8 @@ export function App() {
   const [paletteMode, setPaletteMode] = useState<"commands" | "quick-open" | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
+  const [showKeybindingsImporter, setShowKeybindingsImporter] = useState(false);
+  const [importedKeybindings, setImportedKeybindings] = useState<MappedKeybinding[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
   const [toast, setToast] = useState<{
@@ -84,11 +88,13 @@ export function App() {
 
   useEffect(() => {
     void (async () => {
-      const [loadedSettings, guessedTz, intent] = await Promise.all([
+      const [loadedSettings, guessedTz, intent, customKb] = await Promise.all([
         api.getSettings(),
         api.getLocalTimezoneGuess(),
         api.getInitialIntent(),
+        api.getImportedKeybindings(),
       ]);
+      setImportedKeybindings(customKb);
       const effectiveSettings: AppSettings = {
         ...loadedSettings,
         default_timezone:
@@ -345,6 +351,11 @@ export function App() {
         id: "backup",
         label: "Backup, Restore & Export",
         run: () => setShowBackup(true),
+      },
+      {
+        id: "import-keybindings",
+        label: "Import VS Code keybindings.json",
+        run: () => setShowKeybindingsImporter(true),
       },
       {
         id: "settings",
@@ -689,6 +700,7 @@ export function App() {
         <DetailPopup
           item={selectedItem}
           defaultTimezone={settings.default_timezone}
+          importedKeybindings={importedKeybindings}
           onItemSaved={(updated) => {
             setSelectedItem(updated);
             void refreshAll();
@@ -726,6 +738,19 @@ export function App() {
         />
       )}
 
+      {showKeybindingsImporter && (
+        <KeybindingsImporterModal
+          existingBindings={importedKeybindings}
+          onSaved={(bindings) => {
+            setImportedKeybindings(bindings);
+            showToast(
+              `Saved ${bindings.filter((b) => b.enabled).length} custom editor shortcuts`
+            );
+          }}
+          onClose={() => setShowKeybindingsImporter(false)}
+        />
+      )}
+
       {showSettings && (
         <SettingsModal
           settings={settings}
@@ -734,6 +759,7 @@ export function App() {
             showToast(message);
             void refreshAll(next.default_timezone);
           }}
+          onOpenKeybindingsImporter={() => setShowKeybindingsImporter(true)}
           onClose={() => setShowSettings(false)}
         />
       )}
