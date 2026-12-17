@@ -8,9 +8,9 @@ use std::sync::{Arc, RwLock};
 use chrono::Utc;
 use notify_notes_core::{
     default_data_dir, default_ui_socket_path, load_templates, parse_quick_capture, parse_timezone,
-    AppSettings, CreateItemInput, CreateReminderInput, DaemonCommand, DaemonResponseData,
-    DaemonStatus, Item, MissedReminder, NoteTemplate, QuickCaptureResult, RecurrenceMode,
-    Reminder, ReminderEvent, SnapshotInfo, UpdateItemInput,
+    AppSettings, BackupStatusInfo, CreateItemInput, CreateReminderInput, DaemonCommand,
+    DaemonResponseData, DaemonStatus, Item, MissedReminder, NoteTemplate, QuickCaptureResult,
+    Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult, SnapshotInfo, UpdateItemInput,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
@@ -206,6 +206,136 @@ async fn list_snapshots() -> Result<Vec<SnapshotInfo>, String> {
 }
 
 #[tauri::command]
+async fn get_backup_status() -> Result<BackupStatusInfo, String> {
+    match send_daemon_command(DaemonCommand::GetBackupStatus).await? {
+        DaemonResponseData::BackupStatus(st) => Ok(st),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn set_backup_encryption(
+    enabled: bool,
+    passphrase: Option<String>,
+) -> Result<BackupStatusInfo, String> {
+    match send_daemon_command(DaemonCommand::SetBackupEncryption {
+        enabled,
+        passphrase,
+    })
+    .await?
+    {
+        DaemonResponseData::BackupStatus(st) => Ok(st),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn import_google_oauth_client(client_json_path: String) -> Result<BackupStatusInfo, String> {
+    match send_daemon_command(DaemonCommand::ImportGoogleOAuthClient { client_json_path }).await? {
+        DaemonResponseData::BackupStatus(st) => Ok(st),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn start_google_drive_auth() -> Result<BackupStatusInfo, String> {
+    match send_daemon_command(DaemonCommand::StartGoogleDriveAuth).await? {
+        DaemonResponseData::BackupStatus(st) => Ok(st),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn disconnect_google_drive() -> Result<BackupStatusInfo, String> {
+    match send_daemon_command(DaemonCommand::DisconnectGoogleDrive).await? {
+        DaemonResponseData::BackupStatus(st) => Ok(st),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn backup_now() -> Result<RemoteBackupEntry, String> {
+    match send_daemon_command(DaemonCommand::BackupNow).await? {
+        DaemonResponseData::RemoteBackup(entry) => Ok(entry),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn list_remote_backups() -> Result<Vec<RemoteBackupEntry>, String> {
+    match send_daemon_command(DaemonCommand::ListRemoteBackups).await? {
+        DaemonResponseData::RemoteBackups(list) => Ok(list),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn restore_remote_backup(
+    file_id: String,
+    passphrase: Option<String>,
+) -> Result<RestoreResult, String> {
+    match send_daemon_command(DaemonCommand::RestoreRemoteBackup {
+        file_id,
+        passphrase,
+    })
+    .await?
+    {
+        DaemonResponseData::RestoreResult(res) => Ok(res),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn export_to_folder(dest_dir: String) -> Result<usize, String> {
+    match send_daemon_command(DaemonCommand::ExportToFolder { dest_dir }).await? {
+        DaemonResponseData::ExportedCount(n) => Ok(n),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn import_from_folder(src_dir: String) -> Result<RestoreResult, String> {
+    match send_daemon_command(DaemonCommand::ImportFromFolder { src_dir }).await? {
+        DaemonResponseData::RestoreResult(res) => Ok(res),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn export_archive(
+    dest_path: String,
+    passphrase: Option<String>,
+    encrypted: bool,
+) -> Result<usize, String> {
+    match send_daemon_command(DaemonCommand::ExportArchive {
+        dest_path,
+        passphrase,
+        encrypted,
+    })
+    .await?
+    {
+        DaemonResponseData::ExportedCount(n) => Ok(n),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn import_archive(
+    src_path: String,
+    passphrase: Option<String>,
+) -> Result<RestoreResult, String> {
+    match send_daemon_command(DaemonCommand::ImportArchive {
+        src_path,
+        passphrase,
+    })
+    .await?
+    {
+        DaemonResponseData::RestoreResult(res) => Ok(res),
+        other => Err(format!("unexpected response: {other:?}")),
+    }
+}
+
+#[tauri::command]
 fn preview_quick_capture(input: String, timezone: String) -> Result<QuickCaptureResult, String> {
     let tz = parse_timezone(&timezone).map_err(|e| e.to_string())?;
     Ok(parse_quick_capture(&input, Utc::now(), tz))
@@ -349,6 +479,18 @@ pub fn run() {
             list_missed_reminders,
             create_snapshot,
             list_snapshots,
+            get_backup_status,
+            set_backup_encryption,
+            import_google_oauth_client,
+            start_google_drive_auth,
+            disconnect_google_drive,
+            backup_now,
+            list_remote_backups,
+            restore_remote_backup,
+            export_to_folder,
+            import_from_folder,
+            export_archive,
+            import_archive,
             preview_quick_capture,
             create_from_quick_capture,
             list_note_templates,

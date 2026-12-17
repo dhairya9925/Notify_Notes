@@ -104,3 +104,37 @@ export interface ShortcutRegistrationReport {
   detail: string;
 }
 
+export interface BackupStatusInfo {
+  drive_connected: boolean;
+  has_oauth_client: boolean;
+  encryption_enabled: boolean;
+  has_passphrase: boolean;
+  folder_name: string;
+  last_backup_at_utc: string | null;
+  last_backup_status: string;
+  last_backup_error: string | null;
+  consecutive_failures: number;
+  next_retry_at_utc: string | null;
+}
+
+export interface RemoteBackupEntry {
+  id: string;
+  name: string;
+  size_bytes: number;
+  created_at_utc: string;
+  encrypted: boolean;
+}
+
+export interface SnapshotInfo {
+  filename: string;
+  path: string;
+  size_bytes: number;
+  created_at_utc: string;
+}
+
+export interface RestoreResult {
+  restored_items: number;
+  restored_reminders: number;
+  safety_snapshot: SnapshotInfo | null;
+}
+

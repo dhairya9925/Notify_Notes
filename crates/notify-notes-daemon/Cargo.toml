@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 chrono.workspace = true
 libc.workspace = true
+notify-notes-backup = { path = "../notify-notes-backup" }
 notify-notes-core = { path = "../notify-notes-core" }
 notify-notes-store = { path = "../notify-notes-store" }
 serde.workspace = true

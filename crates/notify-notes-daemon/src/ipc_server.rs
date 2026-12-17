@@ -111,9 +111,25 @@ async fn dispatch_command<C: Clock, N: Notifier>(
     shutdown_notify: &Notify,
 ) -> IpcResponse {
     let id = req.id;
+    match execute_ipc_command(req.command, engine, shutdown_notify).await {
+        Ok((data, should_reschedule)) => {
+            if should_reschedule {
+                reschedule_notify.notify_one();
+            }
+            IpcResponse::success(id, data)
+        }
+        Err(err) => IpcResponse::failure(id, err.to_string()),
+    }
+}
+
+async fn execute_ipc_command<C: Clock, N: Notifier>(
+    command: DaemonCommand,
+    engine: &SchedulerEngine<C, N>,
+    shutdown_notify: &Notify,
+) -> Result<(DaemonResponseData, bool), DaemonError> {
     let now_utc = engine.clock().now_utc();
 
-    let result: Result<(DaemonResponseData, bool), DaemonError> = match req.command {
+    match command {
         DaemonCommand::Ping => Ok((DaemonResponseData::Pong { now_utc }, false)),
         DaemonCommand::GetStatus => {
             let store = engine.store().lock().await;
@@ -298,6 +314,136 @@ async fn dispatch_command<C: Clock, N: Notifier>(
                 .map(|snaps| (DaemonResponseData::Snapshots(snaps), false))
                 .map_err(Into::into)
         }
+        DaemonCommand::GetBackupStatus => {
+            let mgr = require_backup_manager(engine)?;
+            mgr.status()
+                .await
+                .map(|st| (DaemonResponseData::BackupStatus(st), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::SetBackupEncryption {
+            enabled,
+            passphrase,
+        } => {
+            let mgr = require_backup_manager(engine)?;
+            mgr.set_encryption(enabled, passphrase.as_deref())
+                .await
+                .map(|st| (DaemonResponseData::BackupStatus(st), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::ImportGoogleOAuthClient { client_json_path } => {
+            let mgr = require_backup_manager(engine)?;
+            mgr.import_oauth_client_file(Path::new(&client_json_path))
+                .await
+                .map(|st| (DaemonResponseData::BackupStatus(st), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::StartGoogleDriveAuth => {
+            let drive = engine.drive_auth().ok_or_else(|| {
+                DaemonError::Backup(notify_notes_backup::BackupError::Drive(
+                    "Google Drive OAuth service is not configured".to_string(),
+                ))
+            })?;
+            drive.authorize_interactive().await?;
+            let mgr = require_backup_manager(engine)?;
+            mgr.status()
+                .await
+                .map(|st| (DaemonResponseData::BackupStatus(st), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::DisconnectGoogleDrive => {
+            let mgr = require_backup_manager(engine)?;
+            mgr.disconnect_drive()
+                .await
+                .map(|st| (DaemonResponseData::BackupStatus(st), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::BackupNow => {
+            let mgr = require_backup_manager(engine)?;
+            let bundle = {
+                let store = engine.store().lock().await;
+                store.export_backup_bundle(now_utc)?
+            };
+            mgr.backup_bundle(&bundle, now_utc)
+                .await
+                .map(|entry| (DaemonResponseData::RemoteBackup(entry), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::ListRemoteBackups => {
+            let mgr = require_backup_manager(engine)?;
+            mgr.list_remote_backups()
+                .await
+                .map(|list| (DaemonResponseData::RemoteBackups(list), false))
+                .map_err(Into::into)
+        }
+        DaemonCommand::RestoreRemoteBackup {
+            file_id,
+            passphrase,
+        } => {
+            let mgr = require_backup_manager(engine)?;
+            let bundle = mgr
+                .fetch_and_verify_remote_backup(&file_id, passphrase.as_deref())
+                .await?;
+            let mut store = engine.store().lock().await;
+            store
+                .restore_from_bundle(&bundle, now_utc)
+                .map(|res| (DaemonResponseData::RestoreResult(res), true))
+                .map_err(Into::into)
+        }
+        DaemonCommand::ExportToFolder { dest_dir } => {
+            let bundle = {
+                let store = engine.store().lock().await;
+                store.export_backup_bundle(now_utc)?
+            };
+            let count = notify_notes_backup::export_to_folder(&bundle, Path::new(&dest_dir))?;
+            Ok((DaemonResponseData::ExportedCount(count), false))
+        }
+        DaemonCommand::ImportFromFolder { src_dir } => {
+            let bundle = notify_notes_backup::import_from_folder(Path::new(&src_dir))?;
+            let mut store = engine.store().lock().await;
+            store
+                .restore_from_bundle(&bundle, now_utc)
+                .map(|res| (DaemonResponseData::RestoreResult(res), true))
+                .map_err(Into::into)
+        }
+        DaemonCommand::ExportArchive {
+            dest_path,
+            passphrase,
+            encrypted,
+        } => {
+            let bundle = {
+                let store = engine.store().lock().await;
+                store.export_backup_bundle(now_utc)?
+            };
+            let tgz = notify_notes_backup::build_open_archive_bytes(&bundle)?;
+            let effective_pass = if encrypted {
+                passphrase.as_deref()
+            } else {
+                None
+            };
+            let sealed = notify_notes_backup::seal_backup_payload(&tgz, effective_pass)?;
+            if let Some(parent) = Path::new(&dest_path).parent() {
+                if !parent.as_os_str().is_empty() {
+                    std::fs::create_dir_all(parent)?;
+                }
+            }
+            std::fs::write(&dest_path, sealed)?;
+            Ok((DaemonResponseData::ExportedCount(bundle.items.len()), false))
+        }
+        DaemonCommand::ImportArchive {
+            src_path,
+            passphrase,
+        } => {
+            let bytes = std::fs::read(&src_path)?;
+            let (_hdr, tgz) =
+                notify_notes_backup::open_backup_payload(&bytes, passphrase.as_deref())?;
+            let bundle = notify_notes_backup::parse_open_archive_bytes(&tgz)?;
+            let mut store = engine.store().lock().await;
+            store
+                .restore_from_bundle(&bundle, now_utc)
+                .map(|res| (DaemonResponseData::RestoreResult(res), true))
+                .map_err(Into::into)
+        }
         DaemonCommand::TriggerToggleUi => {
             info!("received UI toggle signal (UI process integration arrives in Phase 2)");
             Ok((DaemonResponseData::Unit, false))
@@ -306,16 +452,19 @@ async fn dispatch_command<C: Clock, N: Notifier>(
             shutdown_notify.notify_one();
             Ok((DaemonResponseData::Unit, false))
         }
-    };
-
-    match result {
-        Ok((data, should_reschedule)) => {
-            if should_reschedule {
-                reschedule_notify.notify_one();
-            }
-            IpcResponse::success(id, data)
-        }
-        Err(err) => IpcResponse::failure(id, err.to_string()),
     }
+}
+
+fn require_backup_manager<C: Clock, N: Notifier>(
+    engine: &SchedulerEngine<C, N>,
+) -> Result<&notify_notes_backup::BackupManager, DaemonError> {
+    engine
+        .backup_manager()
+        .map(std::sync::Arc::as_ref)
+        .ok_or_else(|| {
+            DaemonError::Backup(notify_notes_backup::BackupError::Drive(
+                "backup manager is not initialized".to_string(),
+            ))
+        })
 }
 

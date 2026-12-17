@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Duration, Utc};
 use notify_notes_core::{
-    count_checklist, next_occurrence_utc, parse_timezone, validate_rrule, ChecklistProgress,
-    CoreError, CreateItemInput, CreateReminderInput, Item, ItemStatus, MissedReminder,
-    RecurrenceMode, Reminder, ReminderEvent, ReminderState, SnapshotInfo, UpdateItemInput,
+    count_checklist, next_occurrence_utc, parse_timezone, validate_rrule, BackupBundle,
+    ChecklistProgress, CoreError, CreateItemInput, CreateReminderInput, Item, ItemStatus,
+    MissedReminder, RecurrenceMode, Reminder, ReminderEvent, ReminderState, RestoreResult,
+    SnapshotInfo, UpdateItemInput,
 };
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use tracing::info;
@@ -958,6 +959,159 @@ impl SqliteStore {
             let _ = std::fs::remove_file(old_path);
         }
         Ok(())
+    }
+
+    // -------------------------------------------------------------------------
+    // Consistent Export & Atomic Restore (with Pre-Restore Safety Snapshot)
+    // -------------------------------------------------------------------------
+
+    pub fn export_backup_bundle(&self, now_utc: DateTime<Utc>) -> Result<BackupBundle, StoreError> {
+        let items = self.list_items(true)?;
+
+        let mut rem_stmt = self.conn.prepare(
+            "SELECT id, item_id, trigger_at_utc, timezone, rrule, recurrence_mode,
+                    state, fired_at_utc, snoozed_until_utc, acknowledged_at_utc,
+                    is_critical, created_at_utc, updated_at_utc
+             FROM reminders
+             ORDER BY created_at_utc ASC",
+        )?;
+        let rem_rows = rem_stmt.query_map([], row_to_reminder)?;
+        let mut reminders = Vec::new();
+        for row in rem_rows {
+            reminders.push(row?);
+        }
+
+        let mut ev_stmt = self.conn.prepare(
+            "SELECT id, reminder_id, item_id, event_type, detail, occurred_at_utc
+             FROM reminder_events
+             ORDER BY id ASC",
+        )?;
+        let ev_rows = ev_stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, String>(5)?,
+            ))
+        })?;
+        let mut events = Vec::new();
+        for row in ev_rows {
+            let (id, r_id, i_id, event_type, detail, occ) = row?;
+            events.push(ReminderEvent {
+                id,
+                reminder_id: parse_uuid("reminder_id", &r_id)?,
+                item_id: parse_uuid("item_id", &i_id)?,
+                event_type,
+                detail,
+                occurred_at_utc: parse_dt("occurred_at_utc", &occ)?,
+            });
+        }
+
+        Ok(BackupBundle {
+            version: 1,
+            exported_at_utc: now_utc,
+            items,
+            reminders,
+            events,
+        })
+    }
+
+    pub fn restore_from_bundle(
+        &mut self,
+        bundle: &BackupBundle,
+        now_utc: DateTime<Utc>,
+    ) -> Result<RestoreResult, StoreError> {
+        let safety_snapshot = if self.snapshots_dir.is_some() {
+            Some(self.create_snapshot(Some("pre-restore"), now_utc)?)
+        } else {
+            None
+        };
+
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM reminder_events", [])?;
+        tx.execute("DELETE FROM reminders", [])?;
+        tx.execute("DELETE FROM items", [])?;
+
+        for item in &bundle.items {
+            let tags = normalize_tags(&item.tags);
+            let tags_json = serde_json::to_string(&tags).map_err(CoreError::from)?;
+            let tags_text = tags.join(" ");
+            let checklist = count_checklist(&item.content_md);
+
+            tx.execute(
+                "INSERT INTO items (
+                    id, title, content_md, status, is_pinned, tags_json, tags_text,
+                    due_at_utc, checklist_done, checklist_total,
+                    created_at_utc, updated_at_utc, completed_at_utc, deleted_at_utc
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                params![
+                    item.id.to_string(),
+                    item.title,
+                    item.content_md,
+                    item.status.as_str(),
+                    bool_to_i64(item.is_pinned),
+                    tags_json,
+                    tags_text,
+                    item.due_at_utc.map(|d| d.to_rfc3339()),
+                    checklist.done as i64,
+                    checklist.total as i64,
+                    item.created_at_utc.to_rfc3339(),
+                    item.updated_at_utc.to_rfc3339(),
+                    item.completed_at_utc.map(|d| d.to_rfc3339()),
+                    item.deleted_at_utc.map(|d| d.to_rfc3339()),
+                ],
+            )?;
+        }
+
+        for rem in &bundle.reminders {
+            tx.execute(
+                "INSERT INTO reminders (
+                    id, item_id, trigger_at_utc, timezone, rrule, recurrence_mode,
+                    state, fired_at_utc, snoozed_until_utc, acknowledged_at_utc,
+                    is_critical, created_at_utc, updated_at_utc
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                params![
+                    rem.id.to_string(),
+                    rem.item_id.to_string(),
+                    rem.trigger_at_utc.to_rfc3339(),
+                    rem.timezone,
+                    rem.rrule,
+                    rem.recurrence_mode.as_str(),
+                    rem.state.as_str(),
+                    rem.fired_at_utc.map(|d| d.to_rfc3339()),
+                    rem.snoozed_until_utc.map(|d| d.to_rfc3339()),
+                    rem.acknowledged_at_utc.map(|d| d.to_rfc3339()),
+                    bool_to_i64(rem.is_critical),
+                    rem.created_at_utc.to_rfc3339(),
+                    rem.updated_at_utc.to_rfc3339(),
+                ],
+            )?;
+        }
+
+        for ev in &bundle.events {
+            tx.execute(
+                "INSERT INTO reminder_events (reminder_id, item_id, event_type, detail, occurred_at_utc)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    ev.reminder_id.to_string(),
+                    ev.item_id.to_string(),
+                    ev.event_type,
+                    ev.detail,
+                    ev.occurred_at_utc.to_rfc3339(),
+                ],
+            )?;
+        }
+
+        tx.execute("INSERT INTO items_fts(items_fts) VALUES ('rebuild')", [])?;
+        tx.commit()?;
+
+        Ok(RestoreResult {
+            restored_items: bundle.items.len(),
+            restored_reminders: bundle.reminders.len(),
+            safety_snapshot,
+        })
     }
 }
 

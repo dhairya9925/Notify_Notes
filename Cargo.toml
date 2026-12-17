@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/notify-notes-core",
     "crates/notify-notes-store",
+    "crates/notify-notes-backup",
     "crates/notify-notes-daemon",
     "crates/notify-notes-cli",
 ]
@@ -13,15 +14,23 @@ edition = "2021"
 license = "MIT"
 
 [workspace.dependencies]
+aes-gcm = "0.10"
+argon2 = "0.5"
+base64 = "0.22"
 chrono = { version = "0.4", features = ["serde", "clock"] }
 chrono-tz = "0.10"
 clap = { version = "4.5", features = ["derive"] }
+flate2 = "1.0"
+keyring = { version = "3.6", features = ["async-secret-service", "tokio", "crypto-rust"] }
 libc = "0.2"
 proptest = "1.5"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rrule = "0.14"
 rusqlite = { version = "0.32", features = ["chrono", "serde_json", "backup"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.10"
+tar = "0.4"
 tempfile = "3.14"
 thiserror = "2.0"
 tokio = { version = "1.42", features = ["rt", "net", "sync", "time", "signal", "macros", "io-util"] }

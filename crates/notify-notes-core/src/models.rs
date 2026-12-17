@@ -276,3 +276,46 @@ fn default_shortcut() -> String {
     "<Super><Alt>n".to_string()
 }
 
+/// Complete serializable data bundle for open Markdown+JSON backups and restores.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupBundle {
+    pub version: u32,
+    pub exported_at_utc: DateTime<Utc>,
+    pub items: Vec<Item>,
+    pub reminders: Vec<Reminder>,
+    pub events: Vec<ReminderEvent>,
+}
+
+/// Metadata for a versioned backup stored remotely (e.g., Google Drive).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteBackupEntry {
+    pub id: String,
+    pub name: String,
+    pub size_bytes: u64,
+    pub created_at_utc: DateTime<Utc>,
+    pub encrypted: bool,
+}
+
+/// Non-secret status summary of the backup system shown in the UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupStatusInfo {
+    pub drive_connected: bool,
+    pub has_oauth_client: bool,
+    pub encryption_enabled: bool,
+    pub has_passphrase: bool,
+    pub folder_name: String,
+    pub last_backup_at_utc: Option<DateTime<Utc>>,
+    pub last_backup_status: String,
+    pub last_backup_error: Option<String>,
+    pub consecutive_failures: u32,
+    pub next_retry_at_utc: Option<DateTime<Utc>>,
+}
+
+/// Result returned after restoring a backup archive or folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreResult {
+    pub restored_items: usize,
+    pub restored_reminders: usize,
+    pub safety_snapshot: Option<SnapshotInfo>,
+}
+

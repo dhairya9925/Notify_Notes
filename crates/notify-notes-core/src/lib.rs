@@ -15,9 +15,10 @@ pub use ipc::{
     DaemonCommand, DaemonResponseData, IpcRequest, IpcResponse,
 };
 pub use models::{
-    AppSettings, ChecklistProgress, CreateItemInput, CreateReminderInput, DaemonStatus, Item,
-    ItemStatus, MissedReminder, RecurrenceMode, Reminder, ReminderEvent, ReminderState,
-    SnapshotInfo, UpdateItemInput,
+    AppSettings, BackupBundle, BackupStatusInfo, ChecklistProgress, CreateItemInput,
+    CreateReminderInput, DaemonStatus, Item, ItemStatus, MissedReminder, RecurrenceMode,
+    Reminder, ReminderEvent, ReminderState, RemoteBackupEntry, RestoreResult, SnapshotInfo,
+    UpdateItemInput,
 };
 pub use nl_parser::{parse_quick_capture, QuickCaptureResult};
 pub use recurrence::{next_occurrence_utc, parse_timezone, validate_rrule};

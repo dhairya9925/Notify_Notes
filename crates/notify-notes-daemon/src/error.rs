@@ -1,3 +1,4 @@
+use notify_notes_backup::BackupError;
 use notify_notes_core::CoreError;
 use notify_notes_store::StoreError;
 use thiserror::Error;
@@ -9,6 +10,9 @@ pub enum DaemonError {
 
     #[error("core error: {0}")]
     Core(#[from] CoreError),
+
+    #[error("backup error: {0}")]
+    Backup(#[from] BackupError),
 
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),

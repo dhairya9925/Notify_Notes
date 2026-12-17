@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSettings,
+  BackupStatusInfo,
   DaemonStatus,
   Item,
   ItemStatus,
@@ -10,6 +11,8 @@ import type {
   RecurrenceMode,
   Reminder,
   ReminderEvent,
+  RemoteBackupEntry,
+  RestoreResult,
   ShortcutRegistrationReport,
 } from "./types";
 
@@ -384,6 +387,94 @@ export const api = {
   async getLocalTimezoneGuess(): Promise<string> {
     if (isTauriEnv()) return invoke("get_local_timezone_guess");
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  },
+
+  async getBackupStatus(): Promise<BackupStatusInfo> {
+    if (isTauriEnv()) return invoke("get_backup_status");
+    return {
+      drive_connected: false,
+      has_oauth_client: false,
+      encryption_enabled: true,
+      has_passphrase: false,
+      folder_name: "Notes App Backups",
+      last_backup_at_utc: null,
+      last_backup_status: "Preview mode (requires desktop daemon)",
+      last_backup_error: null,
+      consecutive_failures: 0,
+      next_retry_at_utc: null,
+    };
+  },
+
+  async setBackupEncryption(
+    enabled: boolean,
+    passphrase: string | null
+  ): Promise<BackupStatusInfo> {
+    if (isTauriEnv()) return invoke("set_backup_encryption", { enabled, passphrase });
+    return {
+      ...(await api.getBackupStatus()),
+      encryption_enabled: enabled,
+      has_passphrase: Boolean(passphrase),
+    };
+  },
+
+  async importGoogleOAuthClient(clientJsonPath: string): Promise<BackupStatusInfo> {
+    if (isTauriEnv()) return invoke("import_google_oauth_client", { clientJsonPath });
+    throw new Error("Importing OAuth client JSON requires the desktop daemon");
+  },
+
+  async startGoogleDriveAuth(): Promise<BackupStatusInfo> {
+    if (isTauriEnv()) return invoke("start_google_drive_auth");
+    throw new Error("Google Drive OAuth requires the desktop daemon");
+  },
+
+  async disconnectGoogleDrive(): Promise<BackupStatusInfo> {
+    if (isTauriEnv()) return invoke("disconnect_google_drive");
+    return api.getBackupStatus();
+  },
+
+  async backupNow(): Promise<RemoteBackupEntry> {
+    if (isTauriEnv()) return invoke("backup_now");
+    throw new Error("Google Drive backup requires the desktop daemon");
+  },
+
+  async listRemoteBackups(): Promise<RemoteBackupEntry[]> {
+    if (isTauriEnv()) return invoke("list_remote_backups");
+    return [];
+  },
+
+  async restoreRemoteBackup(
+    fileId: string,
+    passphrase: string | null
+  ): Promise<RestoreResult> {
+    if (isTauriEnv()) return invoke("restore_remote_backup", { fileId, passphrase });
+    throw new Error("Restore requires the desktop daemon");
+  },
+
+  async exportToFolder(destDir: string): Promise<number> {
+    if (isTauriEnv()) return invoke("export_to_folder", { destDir });
+    throw new Error("Folder export requires the desktop daemon");
+  },
+
+  async importFromFolder(srcDir: string): Promise<RestoreResult> {
+    if (isTauriEnv()) return invoke("import_from_folder", { srcDir });
+    throw new Error("Folder import requires the desktop daemon");
+  },
+
+  async exportArchive(
+    destPath: string,
+    passphrase: string | null,
+    encrypted: boolean
+  ): Promise<number> {
+    if (isTauriEnv()) return invoke("export_archive", { destPath, passphrase, encrypted });
+    throw new Error("Archive export requires the desktop daemon");
+  },
+
+  async importArchive(
+    srcPath: string,
+    passphrase: string | null
+  ): Promise<RestoreResult> {
+    if (isTauriEnv()) return invoke("import_archive", { srcPath, passphrase });
+    throw new Error("Archive import requires the desktop daemon");
   },
 };
 

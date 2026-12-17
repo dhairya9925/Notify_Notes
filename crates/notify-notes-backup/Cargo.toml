@@ -1,0 +1,28 @@
+[package]
+name = "notify-notes-backup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+argon2.workspace = true
+base64.workspace = true
+chrono.workspace = true
+flate2.workspace = true
+keyring.workspace = true
+notify-notes-core = { path = "../notify-notes-core" }
+notify-notes-store = { path = "../notify-notes-store" }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+

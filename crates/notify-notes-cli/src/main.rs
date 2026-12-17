@@ -72,6 +72,22 @@ enum Commands {
     Snapshots,
     /// Trigger an immediate catch-up scan on the daemon
     CatchUp,
+    /// Show Google Drive / encryption backup status
+    BackupStatus,
+    /// Run a backup upload to Google Drive
+    Backup,
+    /// List versioned backups stored in Google Drive ("Notes App Backups")
+    RemoteBackups,
+    /// Restore from a Google Drive backup file ID (with checksum & pre-restore safety snapshot)
+    RestoreRemote {
+        file_id: String,
+        #[arg(long)]
+        passphrase: Option<String>,
+    },
+    /// Export all notes and metadata to a plain Markdown + JSON folder
+    ExportFolder { dest_dir: String },
+    /// Import notes and metadata from an exported folder
+    ImportFolder { src_dir: String },
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -207,6 +223,40 @@ async fn execute_command(socket: &PathBuf, cmd: Commands) -> Result<(), String> 
         }
         Commands::CatchUp => {
             let data = run_single(socket, DaemonCommand::RunCatchUp).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::BackupStatus => {
+            let data = run_single(socket, DaemonCommand::GetBackupStatus).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::Backup => {
+            let data = run_single(socket, DaemonCommand::BackupNow).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::RemoteBackups => {
+            let data = run_single(socket, DaemonCommand::ListRemoteBackups).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::RestoreRemote {
+            file_id,
+            passphrase,
+        } => {
+            let data = run_single(
+                socket,
+                DaemonCommand::RestoreRemoteBackup {
+                    file_id,
+                    passphrase,
+                },
+            )
+            .await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::ExportFolder { dest_dir } => {
+            let data = run_single(socket, DaemonCommand::ExportToFolder { dest_dir }).await?;
+            println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
+        }
+        Commands::ImportFolder { src_dir } => {
+            let data = run_single(socket, DaemonCommand::ImportFromFolder { src_dir }).await?;
             println!("{}", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?);
         }
     }

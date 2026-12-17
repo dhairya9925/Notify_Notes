@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   CheckSquare,
+  Cloud,
   FilePlus,
   Inbox,
   Keyboard,
@@ -15,6 +16,7 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
+import { BackupModal } from "./components/BackupModal";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import { DetailPopup } from "./components/DetailPopup";
 import { QuickCaptureModal } from "./components/QuickCaptureModal";
@@ -55,6 +57,7 @@ export function App() {
   const [showQuickCapture, setShowQuickCapture] = useState(false);
   const [paletteMode, setPaletteMode] = useState<"commands" | "quick-open" | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showBackup, setShowBackup] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
   const [toast, setToast] = useState<{
@@ -339,6 +342,11 @@ export function App() {
         },
       },
       {
+        id: "backup",
+        label: "Backup, Restore & Export",
+        run: () => setShowBackup(true),
+      },
+      {
         id: "settings",
         label: "Open Settings",
         run: () => setShowSettings(true),
@@ -466,7 +474,17 @@ export function App() {
           </div>
         )}
 
-        <div style={{ marginTop: "auto" }}>
+        <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "2px" }}>
+          <button
+            type="button"
+            className="nav-btn"
+            onClick={() => setShowBackup(true)}
+          >
+            <span className="nav-btn-left">
+              <Cloud size={15} aria-hidden="true" />
+              <span className="nav-btn-label">Backup &amp; Restore</span>
+            </span>
+          </button>
           <button
             type="button"
             className="nav-btn"
@@ -695,6 +713,16 @@ export function App() {
           actions={paletteActions}
           onSelectItem={(item) => setSelectedItem(item)}
           onClose={() => setPaletteMode(null)}
+        />
+      )}
+
+      {showBackup && (
+        <BackupModal
+          onRestored={(message) => {
+            showToast(message);
+            void refreshAll(settings.default_timezone);
+          }}
+          onClose={() => setShowBackup(false)}
         />
       )}
 

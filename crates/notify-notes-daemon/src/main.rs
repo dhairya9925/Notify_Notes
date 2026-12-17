@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use notify_notes_core::{default_data_dir, default_socket_path, Clock, SystemClock};
+use notify_notes_backup::{BackupManager, GoogleDriveUploader, KeyringSecretStore};
+use notify_notes_core::{
+    default_config_dir, default_data_dir, default_socket_path, Clock, SystemClock,
+};
 use notify_notes_daemon::error::DaemonError;
 use notify_notes_daemon::ipc_server::{bind_ipc_socket, serve_ipc_client, InstanceLock};
 use notify_notes_daemon::logind::spawn_logind_listener;
@@ -143,7 +146,22 @@ async fn run_daemon() -> Result<(), DaemonError> {
         }
     };
 
-    let engine = Arc::new(SchedulerEngine::new(store, clock, notifier));
+    let secrets = Arc::new(KeyringSecretStore);
+    let drive_uploader = Arc::new(GoogleDriveUploader::new(Arc::clone(&secrets) as Arc<dyn notify_notes_backup::SecretStore>));
+    let backup_state_path = std::env::var_os("NOTIFY_NOTES_CONFIG_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_config_dir)
+        .join("backup_state.json");
+    let backup_manager = Arc::new(BackupManager::new(
+        backup_state_path,
+        secrets,
+        Arc::clone(&drive_uploader) as Arc<dyn notify_notes_backup::BackupUploader>,
+    ));
+
+    let engine = Arc::new(
+        SchedulerEngine::new(store, clock, notifier)
+            .with_backup(backup_manager, Some(drive_uploader)),
+    );
     let listener = bind_ipc_socket(&socket_path)?;
 
     let timerfd = KernelTimerFd::new()?;

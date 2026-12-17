@@ -2,7 +2,7 @@
 
 > A fast, lightweight desktop notes and reminders app built specifically for **Fedora Linux (GNOME on Wayland)** — designed so you never miss a reminder, write comfortably in Markdown, and keep safe backups in your own Google Drive.
 
-**Project Status:** **Phase 1 (Reliable Core) & Phase 2 (Main Experience) implemented.** Phase 3 (Google Drive Backup & Export) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
+**Project Status:** **Phases 1–3 (Reliable Core, Main Experience, Google Drive Backup & Export) implemented.** Phase 4 (Excalidraw & Mermaid) is next. See [Design Specification v3](./Notes_App_Understanding_and_Design_v3.pdf).
 
 ---
 
@@ -140,6 +140,20 @@ pnpm test
 cargo tauri dev   # or build the desktop binary inside src-tauri/
 ```
 
+### 5. Google Drive Backup Setup (Phase 3 — Optional)
+
+To back up encrypted snapshots to a visible `"Notes App Backups"` folder in your Google Drive:
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com) and create a project (e.g., **Notify Notes**).
+2. Under **APIs & Services → Library**, search for **Google Drive API** and click **Enable**.
+3. Open **Google Auth Platform / OAuth consent screen**, choose **External**, fill in your app name and email, and save.
+4. Under **Data Access / Scopes**, add only `https://www.googleapis.com/auth/drive.file` (Notify Notes can only access its own backup files, not your entire Drive).
+5. Under **Audience**, add your Google email and click **Publish app** to move it to **Production** (apps left in Testing mode expire login tokens every 7 days).
+6. Under **Credentials → Create Credentials → OAuth client ID**, choose **Desktop app** and download the `.json` file (**keep it private; never share or commit it**).
+7. Inside Notify Notes, open **Backup & Restore**, set your encryption passphrase (stored in GNOME Keyring), import the `.json` file, and click **Sign In with Google**.
+
+> You can also export or import everything locally without Google Drive using **Export to Folder (Markdown + JSON)** or `notesapp export-folder <dir>`.
+
 ---
 
 ## Development Roadmap
@@ -150,7 +164,7 @@ Notify Notes is being built carefully in six phases so the core reminder system 
 | :--- | :--- | :--- |
 | **Phase 1: Reliable Core** | Background reminder service, crash-safe SQLite database, autosave, local rolling snapshots, 30-day Trash, missed-reminders catch-up on login/resume, GNOME notifications (`Done` / `Snooze` / `Open`), `systemd` login autostart, simulated-clock & crash tests | **Completed** |
 | **Phase 2: Main Experience** | Main list window, single pop-up editor, global shortcut, quick-capture bar (`"Pay rent tomorrow 6pm"`), note templates, CodeMirror editor with VS Code shortcuts, full-text search, tags & pins, Settings | **Completed** |
-| **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | Planned |
+| **Phase 3: Backup & Export** | Google Drive backup (encrypted snapshots in `"Notes App Backups"`), in-app Restore, export/import to plain Markdown & JSON | **Completed** |
 | **Phase 4: Creative** | Embedded Excalidraw whiteboard canvas, inline Mermaid diagrams, VS Code `keybindings.json` importer | Planned |
 | **Phase 5: Voice Typing** | Optional online speech-to-text dictation (OpenAI-compatible API, off by default) | Planned |
 | **Phase 6: Polish & Packaging** | Visual & accessibility audit, memory benchmarks, `.rpm` and Flatpak installers, clean Fedora VM test | Planned |

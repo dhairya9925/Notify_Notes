@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::{
-    CreateItemInput, CreateReminderInput, DaemonStatus, Item, MissedReminder, Reminder,
-    ReminderEvent, SnapshotInfo, UpdateItemInput,
+    BackupStatusInfo, CreateItemInput, CreateReminderInput, DaemonStatus, Item, MissedReminder,
+    Reminder, ReminderEvent, RemoteBackupEntry, RestoreResult, SnapshotInfo, UpdateItemInput,
 };
 
 /// IPC request envelope sent from UI/CLI to the single-writer core daemon.
@@ -76,6 +76,37 @@ pub enum DaemonCommand {
         label: Option<String>,
     },
     ListSnapshots,
+    GetBackupStatus,
+    SetBackupEncryption {
+        enabled: bool,
+        passphrase: Option<String>,
+    },
+    ImportGoogleOAuthClient {
+        client_json_path: String,
+    },
+    StartGoogleDriveAuth,
+    DisconnectGoogleDrive,
+    BackupNow,
+    ListRemoteBackups,
+    RestoreRemoteBackup {
+        file_id: String,
+        passphrase: Option<String>,
+    },
+    ExportToFolder {
+        dest_dir: String,
+    },
+    ImportFromFolder {
+        src_dir: String,
+    },
+    ExportArchive {
+        dest_path: String,
+        passphrase: Option<String>,
+        encrypted: bool,
+    },
+    ImportArchive {
+        src_path: String,
+        passphrase: Option<String>,
+    },
     TriggerToggleUi,
     Shutdown,
 }
@@ -129,6 +160,11 @@ pub enum DaemonResponseData {
     },
     Snapshot(SnapshotInfo),
     Snapshots(Vec<SnapshotInfo>),
+    BackupStatus(BackupStatusInfo),
+    RemoteBackups(Vec<RemoteBackupEntry>),
+    RemoteBackup(RemoteBackupEntry),
+    RestoreResult(RestoreResult),
+    ExportedCount(usize),
     PurgedCount(usize),
     Unit,
 }

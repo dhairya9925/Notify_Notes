@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+use notify_notes_backup::{BackupManager, GoogleDriveUploader};
 use notify_notes_core::{Clock, MissedReminder};
 use notify_notes_store::SqliteStore;
 use tokio::sync::Mutex;
@@ -19,12 +20,14 @@ pub struct CatchUpReport {
 }
 
 /// Coordinates single-writer SQLite persistence, deterministic clock queries,
-/// and at-least-once notification delivery.
+/// at-least-once notification delivery, and optional backup services.
 pub struct SchedulerEngine<C: Clock, N: Notifier> {
     store: Arc<Mutex<SqliteStore>>,
     clock: C,
     notifier: N,
     active_notifications: Mutex<HashMap<u32, (Uuid, Uuid)>>,
+    backup_manager: Option<Arc<BackupManager>>,
+    drive_auth: Option<Arc<GoogleDriveUploader>>,
 }
 
 impl<C: Clock, N: Notifier> SchedulerEngine<C, N> {
@@ -34,7 +37,27 @@ impl<C: Clock, N: Notifier> SchedulerEngine<C, N> {
             clock,
             notifier,
             active_notifications: Mutex::new(HashMap::new()),
+            backup_manager: None,
+            drive_auth: None,
         }
+    }
+
+    pub fn with_backup(
+        mut self,
+        backup_manager: Arc<BackupManager>,
+        drive_auth: Option<Arc<GoogleDriveUploader>>,
+    ) -> Self {
+        self.backup_manager = Some(backup_manager);
+        self.drive_auth = drive_auth;
+        self
+    }
+
+    pub fn backup_manager(&self) -> Option<&Arc<BackupManager>> {
+        self.backup_manager.as_ref()
+    }
+
+    pub fn drive_auth(&self) -> Option<&Arc<GoogleDriveUploader>> {
+        self.drive_auth.as_ref()
     }
 
     pub fn clock(&self) -> &C {
