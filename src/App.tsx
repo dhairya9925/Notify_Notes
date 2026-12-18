@@ -356,6 +356,15 @@ export function App() {
   }, [items]);
 
   const weekStrip = useMemo(() => buildWeekStrip(items, now), [items, now]);
+  const scheduledDayKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const it of items) {
+      if (it.status !== "done" && it.due_at_utc) {
+        set.add(toLocalDayKey(it.due_at_utc));
+      }
+    }
+    return set;
+  }, [items]);
 
   const sectionCounts = useMemo(() => {
     let all = 0;
@@ -568,6 +577,7 @@ export function App() {
               now={now}
               defaultTimezone={settings.default_timezone}
               importedKeybindings={importedKeybindings}
+              scheduledDayKeys={scheduledDayKeys}
               isCompactViewport
               isTrashView={section === "trash" && searchResults === null}
               voiceConfig={{
@@ -920,7 +930,13 @@ export function App() {
               <NotePreviewPane
                 item={selectedItem}
                 now={now}
+                defaultTimezone={settings.default_timezone}
+                scheduledDayKeys={scheduledDayKeys}
                 isTrashView={section === "trash" && searchResults === null}
+                onItemSaved={(updated) => {
+                  setSelectedItem(updated);
+                  void refreshAll();
+                }}
                 onOpenEditor={() => setEditingItem(selectedItem)}
                 onToggleDone={(it) => void handleToggleDone(it)}
                 onSoftDelete={(it) => void handleDeleteOrRestore(it)}
@@ -941,6 +957,7 @@ export function App() {
           now={now}
           defaultTimezone={settings.default_timezone}
           importedKeybindings={importedKeybindings}
+          scheduledDayKeys={scheduledDayKeys}
           isTrashView={section === "trash" && searchResults === null}
           voiceConfig={{
             enabled: settings.voice_enabled,

@@ -10,9 +10,9 @@ Primary design specification: [Notes_App_Understanding_and_Design_v3.pdf](./Note
 
 These rules are non-negotiable and apply to every change in this repository:
 
-1. **Git Version Control & Commit Approval**
+1. **Git Version Control & Commit Workflow**
    - Maintain clean git history with clear, descriptive commit messages (Conventional Commits style: `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
-   - **ALWAYS ask the user before running `git commit` or `git push`.** Stage nothing silently without informing the user, and commit after making changes once the user approves.
+   - **Do NOT auto-commit or ask to commit after making changes.** Instead, provide a ready-to-use Conventional Commits message summarizing the changes done (only run `git commit` or `git push` when the user explicitly asks).
    - Never force-push or rewrite shared history on `main` without explicit user approval.
 2. **README Maintenance**
    - Keep `README.md` clear, well-structured, and easy to follow even for a non-technical Fedora user (plain-language setup, usage, and troubleshooting).

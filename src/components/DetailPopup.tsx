@@ -1,12 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
-import {
-  computePresetReminderDate,
-  formatRelativeDue,
-  formatShortDateTime,
-  toLocalDatetimeInputValue,
-} from "../lib/dates";
 import { blobsToMap, NOTIFY_BLOB_SCHEME, saveImageFileBlob } from "../lib/noteMedia";
+import { saveItemReminder } from "../lib/reminders";
 import type { CodeMirrorEditorHandle } from "../editor/CodeMirrorMarkdownEditor";
 import type {
   DrawingBlob,
@@ -17,6 +12,7 @@ import type {
   Reminder,
 } from "../lib/types";
 import { MarkdownPreviewPane } from "./MarkdownPreviewPane";
+import { ReminderScheduleBar } from "./ReminderScheduleBar";
 import { WindowControls } from "./WindowControls";
 
 const LazyCodeMirrorEditor = lazy(() =>
@@ -42,6 +38,7 @@ interface DetailPopupProps {
   now: Date;
   defaultTimezone: string;
   importedKeybindings: MappedKeybinding[];
+  scheduledDayKeys?: ReadonlySet<string>;
   isCompactViewport?: boolean;
   isModal?: boolean;
   isTrashView?: boolean;
@@ -71,6 +68,7 @@ export function DetailPopup({
   now,
   defaultTimezone,
   importedKeybindings,
+  scheduledDayKeys,
   isCompactViewport = false,
   isModal = false,
   isTrashView = false,
@@ -83,7 +81,6 @@ export function DetailPopup({
   const [title, setTitle] = useState(() => normalizeEditableTitle(item.title));
   const [contentMd, setContentMd] = useState(item.content_md);
   const [tagsInput, setTagsInput] = useState(item.tags.join(", "));
-  const [dueLocal, setDueLocal] = useState(toLocalDatetimeInputValue(item.due_at_utc));
   const [status, setStatus] = useState<ItemStatus>(item.status);
   const [isPinned, setIsPinned] = useState(item.is_pinned);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("saved");
@@ -97,8 +94,6 @@ export function DetailPopup({
     open: boolean;
     drawingId: string | null;
   }>({ open: false, drawingId: null });
-  const [newRemRule, setNewRemRule] = useState("");
-  const [newRemMode, setNewRemMode] = useState<RecurrenceMode>("fixed_schedule");
   const [newRemCritical, setNewRemCritical] = useState(false);
 
   const dirtyRef = useRef(false);
@@ -124,7 +119,6 @@ export function DetailPopup({
     setTitle(normalizeEditableTitle(item.title));
     setContentMd(item.content_md);
     setTagsInput(item.tags.join(", "));
-    setDueLocal(toLocalDatetimeInputValue(item.due_at_utc));
     setStatus(item.status);
     setIsPinned(item.is_pinned);
     setSaveState("saved");
@@ -233,34 +227,24 @@ export function DetailPopup({
     }
   };
 
-  const applyReminderTarget = async (target: Date | null) => {
+  const applyReminderTarget = async (
+    target: Date | null,
+    rrule: string,
+    recurrenceMode: RecurrenceMode
+  ) => {
     setSaveState("saving");
     try {
-      const pendingReminders = reminders.filter(
-        (r) => r.state !== "acknowledged" && r.state !== "skipped"
-      );
-      for (const rem of pendingReminders) {
-        await api.deleteReminder(rem.id);
-      }
-      if (target) {
-        const iso = target.toISOString();
-        setDueLocal(toLocalDatetimeInputValue(iso));
-        const updated = await api.updateItem(item.id, { due_at_utc: iso });
-        await api.addReminder({
-          item_id: item.id,
-          trigger_at_utc: iso,
-          timezone: defaultTimezone,
-          rrule: newRemRule || null,
-          recurrence_mode: newRemMode,
-          is_critical: newRemCritical,
-        });
-        onItemSaved(updated);
-      } else {
-        setDueLocal("");
-        const updated = await api.updateItem(item.id, { due_at_utc: null });
-        onItemSaved(updated);
-      }
-      await loadSideData(item.id);
+      const { updatedItem, reminders: nextRems } = await saveItemReminder({
+        itemId: item.id,
+        existingReminders: reminders,
+        target,
+        timezone: defaultTimezone,
+        rrule,
+        recurrenceMode,
+        isCritical: newRemCritical,
+      });
+      setReminders(nextRems);
+      onItemSaved(updatedItem);
       setSaveState("saved");
     } catch (err) {
       setSaveState("error");
@@ -273,7 +257,6 @@ export function DetailPopup({
   );
   const currentReminderIso =
     activeReminder?.snoozed_until_utc ?? activeReminder?.trigger_at_utc ?? item.due_at_utc;
-  const reminderRel = formatRelativeDue(currentReminderIso, now);
 
   const workspace = (
     <section
@@ -330,63 +313,16 @@ export function DetailPopup({
             onBlur={() => void flushContentAutosave()}
           />
 
-          <div className="timeline-reminder-bar">
-            <span className="timeline-reminder-label">Reminder</span>
-
-            {currentReminderIso ? (
-              <span
-                className={`timeline-reminder-pill ${
-                  reminderRel.isOverdue ? "is-overdue" : ""
-                }`}
-              >
-                {formatShortDateTime(currentReminderIso)}
-                {reminderRel.label ? ` (${reminderRel.label})` : ""}
-              </span>
-            ) : (
-              <span style={{ fontSize: "12.5px", color: "var(--dim)" }}>None</span>
-            )}
-
-            <button
-              type="button"
-              className="timeline-preset-btn"
-              onClick={() => void applyReminderTarget(computePresetReminderDate("1h"))}
-            >
-              In 1 hour
-            </button>
-            <button
-              type="button"
-              className="timeline-preset-btn"
-              onClick={() => void applyReminderTarget(computePresetReminderDate("3h"))}
-            >
-              In 3 hours
-            </button>
-            <button
-              type="button"
-              className="timeline-preset-btn"
-              onClick={() =>
-                void applyReminderTarget(computePresetReminderDate("tomorrow_9"))
-              }
-            >
-              Tomorrow 9:00
-            </button>
-            <button
-              type="button"
-              className="timeline-preset-btn"
-              onClick={() =>
-                void applyReminderTarget(computePresetReminderDate("next_monday"))
-              }
-            >
-              Next Monday
-            </button>
-            {currentReminderIso && (
-              <button
-                type="button"
-                className="timeline-preset-btn"
-                onClick={() => void applyReminderTarget(null)}
-              >
-                Clear
-              </button>
-            )}
+          <div style={{ marginTop: "10px", marginBottom: "10px" }}>
+            <ReminderScheduleBar
+              currentReminderIso={currentReminderIso}
+              activeReminder={activeReminder}
+              scheduledDayKeys={scheduledDayKeys}
+              now={now}
+              saving={saveState === "saving"}
+              error={saveState === "error" ? saveError : null}
+              onApply={applyReminderTarget}
+            />
           </div>
 
           <div className="timeline-tools-row">
@@ -521,56 +457,6 @@ export function DetailPopup({
           {showDetails && (
             <div className="timeline-details-panel">
               <div className="timeline-details-grid">
-                <label className="field-label">
-                  Custom reminder time
-                  <input
-                    type="datetime-local"
-                    className="text-input"
-                    value={dueLocal}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDueLocal(val);
-                      if (!val) {
-                        void applyReminderTarget(null);
-                      } else {
-                        const dt = new Date(val);
-                        if (!Number.isNaN(dt.getTime())) {
-                          void applyReminderTarget(dt);
-                        }
-                      }
-                    }}
-                  />
-                </label>
-
-                <label className="field-label">
-                  Repeat
-                  <select
-                    className="select-input"
-                    value={newRemRule}
-                    onChange={(e) => setNewRemRule(e.target.value)}
-                  >
-                    <option value="">Does not repeat</option>
-                    <option value="FREQ=DAILY;INTERVAL=1">Every day</option>
-                    <option value="FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR">Weekdays</option>
-                    <option value="FREQ=WEEKLY;INTERVAL=1">Every week</option>
-                    <option value="FREQ=MONTHLY;INTERVAL=1">Every month</option>
-                  </select>
-                </label>
-
-                {newRemRule && (
-                  <label className="field-label">
-                    Recurrence mode
-                    <select
-                      className="select-input"
-                      value={newRemMode}
-                      onChange={(e) => setNewRemMode(e.target.value as RecurrenceMode)}
-                    >
-                      <option value="fixed_schedule">Fixed schedule</option>
-                      <option value="after_completion">After completion</option>
-                    </select>
-                  </label>
-                )}
-
                 <label className="field-label">
                   Tags
                   <input

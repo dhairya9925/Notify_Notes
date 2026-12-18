@@ -161,6 +161,54 @@ export function isPastDue(iso: string, now = new Date()): boolean {
   return new Date(iso).getTime() < now.getTime();
 }
 
+const weekdayLongFmt = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+});
+
+export function formatTimeOnly(input: Date | string): string {
+  const d = typeof input === "string" ? new Date(input) : input;
+  if (Number.isNaN(d.getTime())) return "";
+  return timeOnlyFmt.format(d);
+}
+
+export function formatHeroReminderHeading(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const timeStr = timeOnlyFmt.format(d);
+  const targetKey = toLocalDayKey(d);
+  const todayKey = toLocalDayKey(now);
+  if (targetKey === todayKey) {
+    return `Today, ${timeStr}`;
+  }
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (targetKey === toLocalDayKey(tomorrow)) {
+    return `Tomorrow, ${timeStr}`;
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (targetKey === toLocalDayKey(yesterday)) {
+    return `Yesterday, ${timeStr}`;
+  }
+  return `${shortDateFmt.format(d)}, ${timeStr}`;
+}
+
+export function describeRecurrenceRule(
+  rrule: string | null | undefined,
+  targetDate: Date | null
+): string | null {
+  if (!rrule) return null;
+  if (rrule.includes("FREQ=DAILY")) return "Repeats daily";
+  if (rrule.includes("BYDAY=MO,TU,WE,TH,FR")) return "Repeats weekdays";
+  if (rrule.includes("FREQ=WEEKLY")) {
+    return targetDate
+      ? `Repeats every ${weekdayLongFmt.format(targetDate)}`
+      : "Repeats weekly";
+  }
+  if (rrule.includes("FREQ=MONTHLY")) return "Repeats monthly";
+  return "Repeats";
+}
+
 export function toLocalDatetimeInputValue(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);

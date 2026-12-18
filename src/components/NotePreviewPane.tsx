@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import { formatRelativeDue, formatShortDateTime } from "../lib/dates";
 import { blobsToMap } from "../lib/noteMedia";
-import type { DrawingBlob, Item, Reminder } from "../lib/types";
+import { saveItemReminder } from "../lib/reminders";
+import type { DrawingBlob, Item, RecurrenceMode, Reminder } from "../lib/types";
 import { MarkdownPreviewPane } from "./MarkdownPreviewPane";
+import { ReminderScheduleBar } from "./ReminderScheduleBar";
 
 interface NotePreviewPaneProps {
   item: Item;
   now: Date;
+  defaultTimezone: string;
+  scheduledDayKeys?: ReadonlySet<string>;
   isTrashView?: boolean;
+  onItemSaved: (updated: Item) => void;
   onOpenEditor: () => void;
   onToggleDone: (item: Item) => void;
   onSoftDelete: (item: Item) => void;
@@ -25,15 +29,21 @@ function displayTitle(raw: string): { text: string; untitled: boolean } {
 export function NotePreviewPane({
   item,
   now,
+  defaultTimezone,
+  scheduledDayKeys,
   isTrashView = false,
+  onItemSaved,
   onOpenEditor,
   onToggleDone,
   onSoftDelete,
 }: NotePreviewPaneProps) {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [blobsById, setBlobsById] = useState<Record<string, DrawingBlob>>({});
+  const [savingRem, setSavingRem] = useState(false);
+  const [remError, setRemError] = useState<string | null>(null);
 
   useEffect(() => {
+    setRemError(null);
     let cancelled = false;
     void Promise.all([
       api.listItemReminders(item.id),
@@ -50,16 +60,40 @@ export function NotePreviewPane({
     return () => {
       cancelled = true;
     };
-  }, [item.id, item.updated_at_utc, item.content_md]);
+  }, [item.id, item.due_at_utc, item.updated_at_utc, item.content_md]);
 
   const activeReminder = reminders.find(
     (r) => r.state !== "acknowledged" && r.state !== "skipped"
   );
   const currentReminderIso =
     activeReminder?.snoozed_until_utc ?? activeReminder?.trigger_at_utc ?? item.due_at_utc;
-  const reminderRel = formatRelativeDue(currentReminderIso, now);
   const heading = displayTitle(item.title);
   const hasBody = item.content_md.trim().length > 0;
+
+  const applyReminder = async (
+    target: Date | null,
+    rrule: string,
+    recurrenceMode: RecurrenceMode
+  ) => {
+    setSavingRem(true);
+    setRemError(null);
+    try {
+      const { updatedItem, reminders: nextRems } = await saveItemReminder({
+        itemId: item.id,
+        existingReminders: reminders,
+        target,
+        timezone: defaultTimezone,
+        rrule,
+        recurrenceMode,
+      });
+      setReminders(nextRems);
+      onItemSaved(updatedItem);
+    } catch (err) {
+      setRemError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingRem(false);
+    }
+  };
 
   return (
     <section className="timeline-editor-shell" aria-label="Note preview">
@@ -77,26 +111,27 @@ export function NotePreviewPane({
             </button>
           </div>
 
-          <div className="timeline-reminder-bar">
-            <span className="timeline-reminder-label">Reminder</span>
-            {currentReminderIso ? (
-              <span
-                className={`timeline-reminder-pill ${
-                  reminderRel.isOverdue ? "is-overdue" : ""
-                }`}
-              >
-                {formatShortDateTime(currentReminderIso)}
-                {reminderRel.label ? ` (${reminderRel.label})` : ""}
-              </span>
-            ) : (
-              <span style={{ fontSize: "12.5px", color: "var(--dim)" }}>None</span>
-            )}
-            {item.tags.map((tag) => (
-              <span key={tag} className="preview-tag-chip">
-                #{tag}
-              </span>
-            ))}
-          </div>
+          {item.tags.length > 0 && (
+            <div className="preview-tags-row">
+              {item.tags.map((tag) => (
+                <span key={tag} className="preview-tag-chip">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <ReminderScheduleBar
+            currentReminderIso={currentReminderIso}
+            activeReminder={activeReminder}
+            scheduledDayKeys={scheduledDayKeys}
+            now={now}
+            saving={savingRem}
+            error={remError}
+            onApply={applyReminder}
+          />
+
+          <div className="preview-divider" />
 
           <div
             role="button"
@@ -147,4 +182,3 @@ export function NotePreviewPane({
     </section>
   );
 }
-

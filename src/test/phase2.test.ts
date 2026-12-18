@@ -5,9 +5,12 @@ import { applySurroundSelection, VSCODE_KEYBINDINGS } from "../editor/vscodeKeym
 import { renderSafeMarkdown } from "../lib/markdown";
 import {
   computePresetReminderDate,
+  describeRecurrenceRule,
+  formatHeroReminderHeading,
   formatNowLabel,
   formatRelativeDue,
 } from "../lib/dates";
+import { detectMatchingPreset } from "../lib/reminders";
 import {
   buildAllTimelineSections,
   buildWeekStrip,
@@ -158,6 +161,16 @@ describe("Timeline dates, week strip, and Now grouping", () => {
     });
     expect(custom["--orb-opacity-1"]).toBe("0.375");
     expect(custom["--accent"]).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("formats hero reminder heading, weekday recurrence description, and preset matches", () => {
+    const now = new Date(2026, 11, 19, 3, 38, 0);
+    const in3h = computePresetReminderDate("3h", now);
+    expect(formatHeroReminderHeading(in3h.toISOString(), now)).toMatch(/^Today,/);
+    expect(describeRecurrenceRule("FREQ=WEEKLY;INTERVAL=1", in3h)).toBe(
+      "Repeats every Saturday"
+    );
+    expect(detectMatchingPreset(in3h.toISOString(), now)).toBe("3h");
   });
 });
 
