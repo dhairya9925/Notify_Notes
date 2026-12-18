@@ -90,6 +90,7 @@ export function App() {
   const [importedKeybindings, setImportedKeybindings] = useState<MappedKeybinding[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
     undoItemId?: string;
@@ -99,7 +100,31 @@ export function App() {
   const compactCaptureRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const compactSearchRef = useRef<HTMLInputElement | null>(null);
+  const templatesWrapRef = useRef<HTMLDivElement | null>(null);
   const chordCtrlKRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!showTemplatesMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        templatesWrapRef.current &&
+        !templatesWrapRef.current.contains(e.target as Node)
+      ) {
+        setShowTemplatesMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowTemplatesMenu(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showTemplatesMenu]);
 
   // Refresh relative timestamps and the Now line every 30 seconds.
   useEffect(() => {
@@ -717,29 +742,51 @@ export function App() {
 
             {allTags.length > 0 && (
               <div className="timeline-sidebar-tags" aria-label="Tags">
-                {allTags.map(([tag, count]) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    className="timeline-nav-btn"
-                    aria-current={activeTag === tag ? "page" : undefined}
-                    onClick={() => {
-                      setSearchQuery("");
-                      setSelectedDayKey(null);
-                      setSection("all");
-                      setActiveTag(activeTag === tag ? null : tag);
-                    }}
-                  >
-                    <span>#{tag}</span>
-                    <span className="timeline-nav-count">{count}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  className="timeline-nav-btn sidebar-tags-toggle"
+                  aria-expanded={tagsOpen}
+                  onClick={() => setTagsOpen((v) => !v)}
+                >
+                  <span>
+                    {!tagsOpen && activeTag ? `Tags · #${activeTag}` : "Tags"}
+                  </span>
+                  <span className="sidebar-tags-meta">
+                    <span className="timeline-nav-count">{allTags.length}</span>
+                    <span
+                      className={`tags-chevron ${tagsOpen ? "is-open" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                {tagsOpen && (
+                  <div className="timeline-tags-list">
+                    {allTags.map(([tag, count]) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        className="timeline-nav-btn"
+                        aria-current={activeTag === tag ? "page" : undefined}
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSelectedDayKey(null);
+                          setSection("all");
+                          setActiveTag(activeTag === tag ? null : tag);
+                        }}
+                      >
+                        <span>#{tag}</span>
+                        <span className="timeline-nav-count">{count}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
             <div className="timeline-sidebar-footer">
               {templates.length > 0 && (
-                <div style={{ position: "relative" }}>
+                <div ref={templatesWrapRef} style={{ position: "relative" }}>
                   <button
                     type="button"
                     className="timeline-nav-btn"
@@ -752,24 +799,14 @@ export function App() {
                     <div
                       role="menu"
                       aria-label="Note templates"
-                      style={{
-                        position: "absolute",
-                        bottom: "36px",
-                        left: 0,
-                        zIndex: 30,
-                        width: "190px",
-                        backgroundColor: "var(--surface)",
-                        border: "1px solid var(--line)",
-                        borderRadius: "var(--radius-control)",
-                        padding: "4px",
-                      }}
+                      className="sidebar-popover-menu"
                     >
                       {templates.map((tmpl) => (
                         <button
                           key={tmpl.id}
                           type="button"
                           role="menuitem"
-                          className="timeline-nav-btn"
+                          className="sidebar-popover-item"
                           onClick={() => void handleCreateFromTemplate(tmpl)}
                         >
                           <span>{tmpl.name}</span>

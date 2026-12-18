@@ -34,7 +34,11 @@
   --font-prose: var(--font-sans);
   --font-mono: var(--font-sans);
   --color-bg: var(--backdrop);
+  --surface: rgba(20, 24, 34, 0.96);
   --color-surface: #141720;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-control: 14px;
   --color-surface-subtle: var(--glass-1);
   --color-surface-hover: var(--glass-2);
   --color-fg: var(--text);
