@@ -66,19 +66,33 @@ function StatusGlyph({ kind }: { kind: "done" | "missed" | "trash" }) {
   if (kind === "missed") {
     return (
       <svg
-        width="14"
-        height="14"
-        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
+        strokeWidth="1.9"
+        strokeLinecap="butt"
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <circle cx="8" cy="8" r="6" />
-        <path d="M8 5v3.4" />
-        <circle cx="8" cy="11.1" r="0.7" fill="currentColor" stroke="none" />
+        <path d="M13.2 4.5A8.6 8.6 0 1 0 10.6 21.1" />
+        <path d="M17.8 8.9A8.6 8.6 0 0 1 18.6 11.7" />
+        <path d="M11.7 7.8A5 5 0 1 0 9.8 17.5" />
+        <circle cx="10" cy="12.5" r="2" fill="currentColor" stroke="none" />
+        <path d="M10 12.5L17.8 4.7" strokeLinecap="round" />
+        <path
+          d="M16.6 5.5V2.7L19.3 0.3L20.3 2.2L22.2 3.2L19.8 5.9H17Z"
+          fill="currentColor"
+          stroke="none"
+        />
+        <circle cx="17.6" cy="17.6" r="5.6" fill="currentColor" stroke="none" />
+        <path
+          d="M15.4 15.4l4.4 4.4M19.8 15.4l-4.4 4.4"
+          stroke="var(--backdrop, #07090e)"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+        />
       </svg>
     );
   }
