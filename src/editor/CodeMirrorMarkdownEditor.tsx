@@ -95,11 +95,15 @@ export const CodeMirrorMarkdownEditor = forwardRef<
       ".cm-cursor, .cm-dropCursor": {
         borderLeftColor: "var(--color-primary)",
       },
-      "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
-        backgroundColor: "var(--color-primary-soft)",
+      ".cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
+        backgroundColor: "var(--color-editor-selection-unfocused)",
       },
+      "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, &.cm-focused .cm-selectionBackground, .cm-content ::selection":
+        {
+          backgroundColor: "var(--color-editor-selection)",
+        },
       ".cm-activeLine": {
-        backgroundColor: "var(--color-surface-subtle)",
+        backgroundColor: "var(--color-editor-active-line)",
       },
       ".cm-gutters": {
         backgroundColor: "var(--color-surface)",
