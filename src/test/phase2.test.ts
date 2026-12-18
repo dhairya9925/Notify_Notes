@@ -3,6 +3,18 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { applySurroundSelection, VSCODE_KEYBINDINGS } from "../editor/vscodeKeymap";
 import { renderSafeMarkdown } from "../lib/markdown";
+import {
+  computePresetReminderDate,
+  formatNowLabel,
+  formatRelativeDue,
+} from "../lib/dates";
+import {
+  buildAllTimelineSections,
+  buildWeekStrip,
+  getNextUpItem,
+  getRowTitleAndPreview,
+} from "../lib/timeline";
+import type { Item } from "../lib/types";
 
 describe("Markdown sanitization", () => {
   it("strips script tags, event handlers, and javascript URLs", () => {
@@ -45,6 +57,88 @@ describe("CodeMirror 6 VS Code keymap & surround-selection", () => {
     expect(view.state.selection.main.from).toBe(1);
     expect(view.state.selection.main.to).toBe(6);
     view.destroy();
+  });
+});
+
+function makeTestItem(overrides: Partial<Item>): Item {
+  return {
+    id: crypto.randomUUID(),
+    title: "Test",
+    content_md: "",
+    status: "note",
+    is_pinned: false,
+    tags: [],
+    due_at_utc: null,
+    checklist: { done: 0, total: 0 },
+    created_at_utc: "2026-12-19T08:00:00Z",
+    updated_at_utc: "2026-12-19T08:00:00Z",
+    completed_at_utc: null,
+    deleted_at_utc: null,
+    ...overrides,
+  };
+}
+
+describe("Timeline dates, week strip, and Now grouping", () => {
+  it("formats relative due times and overdue states cleanly", () => {
+    const now = new Date(2026, 11, 19, 13, 0, 0);
+    const in2h12m = new Date(2026, 11, 19, 15, 12, 0).toISOString();
+    const past3h = new Date(2026, 11, 19, 10, 0, 0).toISOString();
+    const tomorrow9 = new Date(2026, 11, 20, 9, 0, 0).toISOString();
+
+    expect(formatRelativeDue(in2h12m, now)).toEqual({
+      label: "in 2h 12m",
+      isOverdue: false,
+    });
+    expect(formatRelativeDue(past3h, now)).toEqual({
+      label: "3h overdue",
+      isOverdue: true,
+    });
+    expect(formatRelativeDue(tomorrow9, now).isOverdue).toBe(false);
+    expect(formatRelativeDue(tomorrow9, now).label).toContain("Tomorrow");
+    expect(formatNowLabel(now)).toMatch(/^Now,/);
+
+    const presetTomorrow = computePresetReminderDate("tomorrow_9", now);
+    expect(presetTomorrow.getDate()).toBe(20);
+    expect(presetTomorrow.getHours()).toBe(9);
+  });
+
+  it("groups Missed above Now line, Today/Upcoming below, and populates week strip dots", () => {
+    const now = new Date(2026, 11, 19, 13, 0, 0);
+    const overdueItem = makeTestItem({
+      title: "Pay bill",
+      due_at_utc: new Date(2026, 11, 19, 10, 0, 0).toISOString(),
+    });
+    const todayItem = makeTestItem({
+      title: "Call mom",
+      due_at_utc: new Date(2026, 11, 19, 15, 0, 0).toISOString(),
+    });
+    const futureItem = makeTestItem({
+      title: "Flight",
+      due_at_utc: new Date(2026, 11, 22, 9, 0, 0).toISOString(),
+    });
+    const undatedItem = makeTestItem({ title: "", content_md: "Scratch note" });
+
+    const sections = buildAllTimelineSections(
+      [futureItem, undatedItem, todayItem, overdueItem],
+      now
+    );
+    expect(sections.missed.map((i) => i.title)).toEqual(["Pay bill"]);
+    expect(sections.today.map((i) => i.title)).toEqual(["Call mom"]);
+    expect(sections.upcoming.map((i) => i.title)).toEqual(["Flight"]);
+    expect(sections.someday).toHaveLength(1);
+    expect(getNextUpItem([futureItem, overdueItem, todayItem], now)?.title).toBe(
+      "Call mom"
+    );
+
+    const strip = buildWeekStrip([todayItem, overdueItem], now);
+    expect(strip).toHaveLength(7);
+    expect(strip.find((d) => d.isToday)?.hasDue).toBe(true);
+
+    expect(getRowTitleAndPreview("", "Hello world")).toEqual({
+      title: "Untitled",
+      isUntitled: true,
+      preview: "Hello world",
+    });
   });
 });
 

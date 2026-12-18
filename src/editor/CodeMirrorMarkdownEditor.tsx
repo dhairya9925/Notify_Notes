@@ -85,15 +85,19 @@ export const CodeMirrorMarkdownEditor = forwardRef<
 
     const theme = EditorView.theme({
       "&": {
-        backgroundColor: "var(--color-surface)",
-        color: "var(--color-fg)",
+        backgroundColor: "transparent",
+        color: "var(--text)",
         height: "100%",
+        fontFamily: "var(--font-sans)",
+        fontSize: "15px",
+        lineHeight: "1.65",
       },
       ".cm-content": {
-        caretColor: "var(--color-primary)",
+        caretColor: "var(--accent)",
+        fontFamily: "var(--font-sans)",
       },
       ".cm-cursor, .cm-dropCursor": {
-        borderLeftColor: "var(--color-primary)",
+        borderLeftColor: "var(--accent)",
       },
       ".cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
         backgroundColor: "var(--color-editor-selection-unfocused)",
@@ -106,9 +110,7 @@ export const CodeMirrorMarkdownEditor = forwardRef<
         backgroundColor: "var(--color-editor-active-line)",
       },
       ".cm-gutters": {
-        backgroundColor: "var(--color-surface)",
-        color: "var(--color-fg-muted)",
-        border: "none",
+        display: "none",
       },
     });
 

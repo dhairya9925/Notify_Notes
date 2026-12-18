@@ -1,218 +1,143 @@
-import { useMemo, useRef, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Circle,
-  Clock,
-  FileText,
-  Pin,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
-import { formatShortDateTime, isPastDue } from "../lib/dates";
+import { formatNowLabel, formatRelativeDue } from "../lib/dates";
+import { buildAllTimelineSections, getRowTitleAndPreview } from "../lib/timeline";
 import type { Item } from "../lib/types";
 
 interface VirtualizedTaskListProps {
   items: Item[];
   selectedId: string | null;
-  compact: boolean;
+  now: Date;
+  groupedTimeline: boolean;
   isTrashView: boolean;
   onSelect: (item: Item) => void;
   onToggleDone: (item: Item) => void;
-  onDeleteOrRestore: (item: Item) => void;
 }
-
-const OVERSCAN = 6;
-const ROW_GAP = 6;
 
 export function VirtualizedTaskList({
   items,
   selectedId,
-  compact,
+  now,
+  groupedTimeline,
   isTrashView,
   onSelect,
   onToggleDone,
-  onDeleteOrRestore,
 }: VirtualizedTaskListProps) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(560);
+  const renderRow = (item: Item) => {
+    const display = getRowTitleAndPreview(item.title, item.content_md);
+    const due =
+      !isTrashView && item.status !== "done"
+        ? formatRelativeDue(item.due_at_utc, now)
+        : { label: "", isOverdue: false };
 
-  const rowHeight = compact ? 36 : 42;
-  const stride = rowHeight + ROW_GAP;
-  const totalHeight = Math.max(0, items.length * stride - ROW_GAP);
+    return (
+      <div
+        key={item.id}
+        role="listitem"
+        className="timeline-row"
+        data-selected={selectedId === item.id}
+      >
+        <button
+          type="button"
+          className="round-checkbox"
+          data-checked={item.status === "done"}
+          aria-label={
+            item.status === "done"
+              ? `Mark ${display.title} active`
+              : `Mark ${display.title} done`
+          }
+          aria-pressed={item.status === "done"}
+          onClick={() => onToggleDone(item)}
+        />
 
-  const visibleRange = useMemo(() => {
-    const start = Math.max(0, Math.floor(scrollTop / stride) - OVERSCAN);
-    const visibleCount = Math.ceil(viewportHeight / stride) + OVERSCAN * 2;
-    const end = Math.min(items.length, start + visibleCount);
-    return { start, end };
-  }, [items.length, scrollTop, stride, viewportHeight]);
+        <button
+          type="button"
+          className="timeline-row-body"
+          onClick={() => onSelect(item)}
+        >
+          <span className="timeline-row-text">
+            <span
+              className="timeline-row-title"
+              data-untitled={display.isUntitled}
+              data-done={item.status === "done"}
+            >
+              {display.title}
+            </span>
+            {display.preview && (
+              <span className="timeline-row-preview">{display.preview}</span>
+            )}
+          </span>
 
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setScrollTop(el.scrollTop);
-    if (el.clientHeight !== viewportHeight) {
-      setViewportHeight(el.clientHeight);
-    }
+          {due.label && (
+            <span
+              className={`timeline-row-due ${due.isOverdue ? "is-overdue" : ""}`}
+            >
+              {due.label}
+            </span>
+          )}
+        </button>
+      </div>
+    );
   };
 
   if (items.length === 0) {
     return (
-      <div className="virtual-scroll" role="region" aria-label="Items list">
-        <div
-          style={{
-            padding: "48px 24px",
-            textAlign: "center",
-            color: "var(--color-fg-muted)",
-            border: "1px dashed var(--color-border)",
-            borderRadius: "var(--radius-md)",
-            marginTop: "16px",
-          }}
-        >
-          <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--color-fg)" }}>
-            {isTrashView ? "Trash is empty" : "No items in this view"}
-          </p>
-          <p style={{ margin: 0, fontSize: "13px" }}>
-            {isTrashView
-              ? "Deleted notes stay here for 30 days before permanent removal."
-              : "Press Quick Capture or New Note to add your first note or reminder."}
-          </p>
+      <div className="timeline-list-scroll" role="region" aria-label="Notes list">
+        <div className="timeline-empty">
+          {isTrashView
+            ? "Trash is empty."
+            : "Nothing here yet. Type above and press Enter."}
         </div>
       </div>
     );
   }
 
-  return (
-    <div
-      ref={scrollRef}
-      className="virtual-scroll"
-      onScroll={handleScroll}
-      role="list"
-      aria-label="Notes and tasks"
-    >
-      <div style={{ position: "relative", height: `${totalHeight}px`, width: "100%" }}>
-        {items.slice(visibleRange.start, visibleRange.end).map((item, offset) => {
-          const index = visibleRange.start + offset;
-          const top = index * stride;
-          const isOverdue =
-            !isTrashView &&
-            item.status !== "done" &&
-            item.due_at_utc !== null &&
-            isPastDue(item.due_at_utc);
+  if (groupedTimeline) {
+    const groups = buildAllTimelineSections(items, now);
+    return (
+      <div
+        className="timeline-list-scroll"
+        role="list"
+        aria-label="Timeline of notes and reminders"
+      >
+        {groups.missed.length > 0 && (
+          <div>
+            <div className="timeline-group-heading">Missed</div>
+            {groups.missed.map(renderRow)}
+          </div>
+        )}
 
-          return (
-            <div
-              key={item.id}
-              role="listitem"
-              className="task-row"
-              data-selected={selectedId === item.id}
-              style={{ top: `${top}px`, height: `${rowHeight}px` }}
-            >
-              <button
-                type="button"
-                className="btn-icon"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  color:
-                    item.status === "done"
-                      ? "var(--color-primary)"
-                      : "var(--color-fg-muted)",
-                }}
-                aria-label={
-                  item.status === "done"
-                    ? `Mark ${item.title} active`
-                    : `Mark ${item.title} done`
-                }
-                onClick={() => onToggleDone(item)}
-              >
-                {item.status === "done" ? (
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                ) : item.status === "todo" ? (
-                  <Circle size={16} aria-hidden="true" />
-                ) : (
-                  <FileText size={16} aria-hidden="true" />
-                )}
-              </button>
+        <div className="now-line-row" aria-label={formatNowLabel(now)}>
+          <span className="now-line-dot" aria-hidden="true" />
+          <span className="now-line-label">{formatNowLabel(now)}</span>
+          <span className="now-line-rule" aria-hidden="true" />
+        </div>
 
-              <button
-                type="button"
-                className="task-row-select"
-                onClick={() => onSelect(item)}
-              >
-                <span className="task-row-main">
-                  {item.is_pinned && (
-                    <>
-                      <Pin
-                        size={13}
-                        aria-hidden="true"
-                        style={{ color: "var(--color-primary)", flexShrink: 0 }}
-                      />
-                      <span className="sr-only">Pinned</span>
-                    </>
-                  )}
-                  <span className="task-title" data-done={item.status === "done"}>
-                    {item.title}
-                  </span>
-                </span>
+        {groups.today.length > 0 && (
+          <div>
+            <div className="timeline-group-heading">Today</div>
+            {groups.today.map(renderRow)}
+          </div>
+        )}
 
-                <span className="task-meta">
-                  {item.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="badge">
-                      #{tag}
-                    </span>
-                  ))}
-                  {item.checklist.total > 0 && (
-                    <span className="badge" aria-label="Checklist progress">
-                      {item.checklist.done}/{item.checklist.total}
-                    </span>
-                  )}
-                  {item.due_at_utc && (
-                    <span
-                      className={`badge ${isOverdue ? "badge-overdue" : "badge-due"}`}
-                    >
-                      {isOverdue ? (
-                        <AlertCircle size={12} aria-hidden="true" />
-                      ) : (
-                        <Clock size={12} aria-hidden="true" />
-                      )}
-                      <span>
-                        {isOverdue
-                          ? `Overdue · ${formatShortDateTime(item.due_at_utc)}`
-                          : formatShortDateTime(item.due_at_utc)}
-                      </span>
-                    </span>
-                  )}
-                </span>
-              </button>
+        {groups.upcoming.length > 0 && (
+          <div>
+            <div className="timeline-group-heading">Upcoming</div>
+            {groups.upcoming.map(renderRow)}
+          </div>
+        )}
 
-              <button
-                type="button"
-                className="btn-icon"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  color: "var(--color-fg-muted)",
-                }}
-                aria-label={
-                  isTrashView
-                    ? `Restore ${item.title}`
-                    : `Move ${item.title} to Trash`
-                }
-                onClick={() => onDeleteOrRestore(item)}
-              >
-                {isTrashView ? (
-                  <RotateCcw size={15} aria-hidden="true" />
-                ) : (
-                  <Trash2 size={15} aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          );
-        })}
+        {groups.someday.length > 0 && (
+          <div>
+            <div className="timeline-group-heading">Someday</div>
+            {groups.someday.map(renderRow)}
+          </div>
+        )}
       </div>
+    );
+  }
+
+  return (
+    <div className="timeline-list-scroll" role="list" aria-label="Notes and tasks">
+      {items.map(renderRow)}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Sparkles, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { Item, QuickCaptureResult } from "../lib/types";
 
@@ -81,19 +80,16 @@ export function QuickCaptureModal({
             borderBottom: "1px solid var(--color-border)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Sparkles size={16} aria-hidden="true" style={{ color: "var(--color-primary)" }} />
-            <h2 id="quick-capture-heading" style={{ margin: 0, fontSize: "14px", fontWeight: 700 }}>
-              Quick Capture
-            </h2>
-          </div>
+          <h2 id="quick-capture-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            Quick capture
+          </h2>
           <button
             type="button"
-            className="btn btn-icon"
+            className="btn-quiet"
             aria-label="Close quick capture"
             onClick={onClose}
           >
-            <X size={15} aria-hidden="true" />
+            Close
           </button>
         </div>
 

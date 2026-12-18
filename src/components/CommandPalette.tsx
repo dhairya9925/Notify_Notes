@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Command, FileText, X } from "lucide-react";
 import type { Item } from "../lib/types";
 
 export interface PaletteAction {
@@ -86,11 +85,6 @@ export function CommandPalette({
         aria-label={mode === "commands" ? "Command Palette" : "Quick Open"}
       >
         <div className="palette-search-row">
-          {mode === "commands" ? (
-            <Command size={16} aria-hidden="true" />
-          ) : (
-            <FileText size={16} aria-hidden="true" />
-          )}
           <label htmlFor="palette-input" className="sr-only">
             {mode === "commands" ? "Filter commands" : "Filter notes and tasks"}
           </label>
@@ -107,17 +101,17 @@ export function CommandPalette({
           />
           <button
             type="button"
-            className="btn btn-icon"
+            className="btn-quiet"
             aria-label="Close palette"
             onClick={onClose}
           >
-            <X size={15} aria-hidden="true" />
+            Close
           </button>
         </div>
 
         <div style={{ overflowY: "auto", padding: "6px", maxHeight: "340px" }}>
           {filtered.length === 0 ? (
-            <div style={{ padding: "20px", textAlign: "center", color: "var(--color-fg-muted)" }}>
+            <div style={{ padding: "20px", textAlign: "center", color: "var(--muted)" }}>
               No matches found.
             </div>
           ) : mode === "commands" ? (
@@ -125,7 +119,7 @@ export function CommandPalette({
               <button
                 key={act.id}
                 type="button"
-                className="nav-btn"
+                className="timeline-nav-btn"
                 aria-current={idx === activeIndex ? "true" : undefined}
                 onClick={() => {
                   act.run();
@@ -141,16 +135,18 @@ export function CommandPalette({
               <button
                 key={it.id}
                 type="button"
-                className="nav-btn"
+                className="timeline-nav-btn"
                 aria-current={idx === activeIndex ? "true" : undefined}
                 onClick={() => {
                   onSelectItem(it);
                   onClose();
                 }}
               >
-                <span className="nav-btn-label">{it.title}</span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {it.title || "Untitled"}
+                </span>
                 {it.tags.length > 0 && (
-                  <span className="badge">#{it.tags[0]}</span>
+                  <span style={{ fontSize: "12px", color: "var(--dim)" }}>#{it.tags[0]}</span>
                 )}
               </button>
             ))

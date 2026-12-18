@@ -1,23 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import {
-  AlertTriangle,
-  Calendar,
-  Check,
-  CheckSquare,
-  Cloud,
-  FilePlus,
-  Inbox,
-  Keyboard,
-  Search,
-  Settings as SettingsIcon,
-  Sparkles,
-  Sun,
-  Tag,
-  Trash2,
-} from "lucide-react";
+import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { BackupModal } from "./components/BackupModal";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
+import { CompactGlanceView } from "./components/CompactGlanceView";
 import { DetailPopup } from "./components/DetailPopup";
 import { KeybindingsImporterModal } from "./components/KeybindingsImporterModal";
 import { QuickCaptureModal } from "./components/QuickCaptureModal";
@@ -25,7 +11,17 @@ import { SettingsModal } from "./components/SettingsModal";
 import { ShortcutsModal } from "./components/ShortcutsModal";
 import { VirtualizedTaskList } from "./components/VirtualizedTaskList";
 import { api } from "./lib/api";
-import { formatLateness, formatShortDateTime, isTodayUtc } from "./lib/dates";
+import {
+  formatLateness,
+  formatShortDateTime,
+  isTodayUtc,
+  toLocalDayKey,
+} from "./lib/dates";
+import {
+  buildWeekStrip,
+  getCompactTimelineList,
+  getNextUpItem,
+} from "./lib/timeline";
 import type {
   AppSettings,
   Item,
@@ -34,7 +30,16 @@ import type {
   NoteTemplate,
 } from "./lib/types";
 
-type SectionKey = "today" | "upcoming" | "someday" | "done" | "missed" | "trash";
+type SectionKey =
+  | "all"
+  | "today"
+  | "upcoming"
+  | "someday"
+  | "done"
+  | "missed"
+  | "trash";
+
+const COMPACT_BREAKPOINT = 720;
 
 export function App() {
   const [items, setItems] = useState<Item[]>([]);
@@ -56,10 +61,18 @@ export function App() {
     voice_shortcut: "Ctrl+Shift+V",
   });
 
-  const [section, setSection] = useState<SectionKey>("today");
+  const [now, setNow] = useState(() => new Date());
+  const [section, setSection] = useState<SectionKey>("all");
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < COMPACT_BREAKPOINT : false
+  );
   const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [compactSearchOpen, setCompactSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Item[] | null>(null);
+  const [captureInput, setCaptureInput] = useState("");
+  const [submittingCapture, setSubmittingCapture] = useState(false);
 
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [showQuickCapture, setShowQuickCapture] = useState(false);
@@ -75,8 +88,40 @@ export function App() {
     undoItemId?: string;
   } | null>(null);
 
+  const captureInputRef = useRef<HTMLInputElement | null>(null);
+  const compactCaptureRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const compactSearchRef = useRef<HTMLInputElement | null>(null);
   const chordCtrlKRef = useRef<number>(0);
+
+  // Refresh relative timestamps and the Now line every 30 seconds.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsCompactViewport(window.innerWidth < COMPACT_BREAKPOINT);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const resizeWindowPreset = useCallback(async (preset: "compact" | "full") => {
+    const width = preset === "compact" ? 340 : 1080;
+    const height = preset === "compact" ? 540 : 720;
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      try {
+        await getCurrentWindow().setSize(new LogicalSize(width, height));
+      } catch {
+        // Compositor may override programmatic resize
+      }
+    }
+    setIsCompactViewport(preset === "compact");
+  }, []);
 
   const refreshAll = useCallback(async (tz?: string) => {
     const [allWithTrash, missedList] = await Promise.all([
@@ -122,7 +167,7 @@ export function App() {
     })();
   }, [refreshAll]);
 
-  // Apply explicit theme override or follow GNOME system theme.
+  // Dark default; light theme follows system setting unless overridden.
   useEffect(() => {
     const root = document.documentElement;
     if (settings.theme === "system") {
@@ -132,7 +177,6 @@ export function App() {
     }
   }, [settings.theme]);
 
-  // Listen to daemon notification clicks forwarded over ui.sock when window is warm.
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
       return;
@@ -151,7 +195,6 @@ export function App() {
     };
   }, []);
 
-  // Debounced FTS5 search.
   useEffect(() => {
     if (!searchQuery.trim()) {
       setSearchResults(null);
@@ -175,7 +218,7 @@ export function App() {
   }, [toast]);
 
   const handleCreateBlankNote = useCallback(async () => {
-    const created = await api.createItem({ title: "Untitled note", status: "note" });
+    const created = await api.createItem({ title: "Untitled", status: "note" });
     await refreshAll();
     setSelectedItem(created);
   }, [refreshAll]);
@@ -184,7 +227,7 @@ export function App() {
     async (tmpl: NoteTemplate) => {
       setShowTemplatesMenu(false);
       const created = await api.createItem({
-        title: `${tmpl.name} — ${new Date().toISOString().slice(0, 10)}`,
+        title: `${tmpl.name} ${new Date().toISOString().slice(0, 10)}`,
         content_md: tmpl.body_md,
         status: tmpl.default_reminder_time ? "todo" : "note",
         tags: tmpl.default_tags,
@@ -210,7 +253,30 @@ export function App() {
     [refreshAll, settings.default_timezone]
   );
 
-  // Global in-app keyboard navigation (Ctrl+N, Ctrl+K, Ctrl+P, Ctrl+Shift+P, Ctrl+K Ctrl+S, Ctrl+/).
+  const handleQuickCaptureSubmit = useCallback(
+    async (raw: string) => {
+      const created = await api.createFromQuickCapture(raw, settings.default_timezone);
+      setNow(new Date());
+      await refreshAll();
+      setSelectedItem(created);
+    },
+    [refreshAll, settings.default_timezone]
+  );
+
+  const handleMainCaptureSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = captureInput.trim();
+    if (!trimmed || submittingCapture) return;
+    setSubmittingCapture(true);
+    try {
+      await handleQuickCaptureSubmit(trimmed);
+      setCaptureInput("");
+    } finally {
+      setSubmittingCapture(false);
+    }
+  };
+
+  // Global shortcuts: Ctrl+K focuses search, Ctrl+N focuses capture, Ctrl+P / Ctrl+Shift+P / Ctrl+/.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -227,8 +293,17 @@ export function App() {
       if (key === "k" && !e.shiftKey) {
         e.preventDefault();
         chordCtrlKRef.current = Date.now();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        if (isCompactViewport) {
+          setSelectedItem(null);
+          setCompactSearchOpen(true);
+          window.requestAnimationFrame(() => {
+            compactSearchRef.current?.focus();
+            compactSearchRef.current?.select();
+          });
+        } else {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }
       } else if (key === "p" && e.shiftKey) {
         e.preventDefault();
         setPaletteMode("commands");
@@ -237,7 +312,13 @@ export function App() {
         setPaletteMode("quick-open");
       } else if (key === "n" && !e.shiftKey) {
         e.preventDefault();
-        setShowQuickCapture(true);
+        if (isCompactViewport && selectedItem) {
+          setSelectedItem(null);
+        }
+        window.requestAnimationFrame(() => {
+          const target = isCompactViewport ? compactCaptureRef.current : captureInputRef.current;
+          target?.focus();
+        });
       } else if (e.key === "/") {
         e.preventDefault();
         setShowShortcuts(true);
@@ -245,7 +326,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [isCompactViewport, selectedItem]);
 
   const allTags = useMemo(() => {
     const map = new Map<string, number>();
@@ -257,8 +338,10 @@ export function App() {
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [items]);
 
+  const weekStrip = useMemo(() => buildWeekStrip(items, now), [items, now]);
+
   const sectionCounts = useMemo(() => {
-    const now = new Date();
+    let all = 0;
     let today = 0;
     let upcoming = 0;
     let someday = 0;
@@ -267,31 +350,41 @@ export function App() {
     for (const item of items) {
       if (item.status === "done") {
         done += 1;
-      } else if (!item.due_at_utc) {
-        someday += 1;
-      } else if (isTodayUtc(item.due_at_utc, now) || new Date(item.due_at_utc) < now) {
-        today += 1;
       } else {
-        upcoming += 1;
+        all += 1;
+        if (!item.due_at_utc) {
+          someday += 1;
+        } else if (isTodayUtc(item.due_at_utc, now) || new Date(item.due_at_utc) < now) {
+          today += 1;
+        } else {
+          upcoming += 1;
+        }
       }
     }
-    return { today, upcoming, someday, done };
-  }, [items]);
+    return { all, today, upcoming, someday, done };
+  }, [items, now]);
 
   const visibleItems = useMemo(() => {
     if (searchResults !== null) {
       return searchResults;
     }
+    if (selectedDayKey) {
+      return items.filter(
+        (i) => i.status !== "done" && i.due_at_utc && toLocalDayKey(i.due_at_utc) === selectedDayKey
+      );
+    }
     if (section === "trash") {
       return trashItems;
     }
-    const now = new Date();
+
     let base = items;
     if (activeTag) {
       base = base.filter((i) => i.tags.includes(activeTag));
     }
 
     switch (section) {
+      case "all":
+        return base.filter((i) => i.status !== "done");
       case "today":
         return base.filter(
           (i) =>
@@ -314,68 +407,80 @@ export function App() {
       case "missed":
         return [];
     }
-  }, [activeTag, items, searchResults, section, trashItems]);
+  }, [activeTag, items, now, searchResults, section, selectedDayKey, trashItems]);
+
+  const nextUpItem = useMemo(() => getNextUpItem(items, now), [items, now]);
+  const compactListItems = useMemo(() => {
+    if (searchResults !== null) return searchResults;
+    return getCompactTimelineList(items, now);
+  }, [items, now, searchResults]);
 
   const paletteActions: PaletteAction[] = useMemo(
     () => [
       {
         id: "quick-capture",
-        label: "Quick Capture Task or Note",
-        shortcut: "Ctrl+N",
+        label: "Open quick capture",
         run: () => setShowQuickCapture(true),
       },
       {
         id: "new-note",
-        label: "New Blank Note",
+        label: "New blank note",
         run: () => void handleCreateBlankNote(),
+      },
+      {
+        id: "go-all",
+        label: "Go to All",
+        run: () => {
+          setSelectedDayKey(null);
+          setActiveTag(null);
+          setSection("all");
+        },
       },
       {
         id: "go-today",
         label: "Go to Today",
         run: () => {
+          setSelectedDayKey(null);
           setActiveTag(null);
           setSection("today");
         },
       },
       {
-        id: "go-someday",
-        label: "Go to Someday / Notes",
-        run: () => {
-          setActiveTag(null);
-          setSection("someday");
-        },
-      },
-      {
         id: "go-missed",
-        label: "Open Missed Reminders Inbox",
+        label: "Go to Missed",
         run: () => {
+          setSelectedDayKey(null);
           setActiveTag(null);
           setSection("missed");
         },
       },
       {
+        id: "toggle-compact-window",
+        label: isCompactViewport ? "Open main window" : "Switch to compact window",
+        run: () => void resizeWindowPreset(isCompactViewport ? "full" : "compact"),
+      },
+      {
         id: "backup",
-        label: "Backup, Restore & Export",
+        label: "Backup & restore",
         run: () => setShowBackup(true),
       },
       {
         id: "import-keybindings",
-        label: "Import VS Code keybindings.json",
+        label: "Import VS Code keybindings",
         run: () => setShowKeybindingsImporter(true),
       },
       {
         id: "settings",
-        label: "Open Settings",
+        label: "Settings",
         run: () => setShowSettings(true),
       },
       {
         id: "shortcuts",
-        label: "View Keyboard Shortcuts",
-        shortcut: "Ctrl+/",
+        label: "Keyboard shortcuts",
         run: () => setShowShortcuts(true),
       },
     ],
-    [handleCreateBlankNote]
+    [handleCreateBlankNote, isCompactViewport, resizeWindowPreset]
   );
 
   const handleToggleDone = async (item: Item) => {
@@ -391,334 +496,406 @@ export function App() {
       showToast(`Restored "${item.title}"`);
     } else {
       await api.softDeleteItem(item.id);
-      showToast(`Moved "${item.title}" to Trash`, item.id);
+      if (selectedItem?.id === item.id) {
+        setSelectedItem(null);
+      }
+      showToast(`Moved "${item.title}" to trash`, item.id);
     }
     await refreshAll();
   };
 
   const headingText = useMemo(() => {
-    if (searchResults !== null) return `Search results (${searchResults.length})`;
+    if (searchResults !== null) return "Search";
+    if (selectedDayKey) return selectedDayKey;
     if (activeTag) return `#${activeTag}`;
     const labels: Record<SectionKey, string> = {
+      all: "All",
       today: "Today",
       upcoming: "Upcoming",
       someday: "Someday",
       done: "Done",
-      missed: "Missed Reminders",
-      trash: "Trash (30-day restore)",
+      missed: "Missed",
+      trash: "Trash",
     };
     return labels[section];
-  }, [activeTag, searchResults, section]);
+  }, [activeTag, searchResults, section, selectedDayKey]);
+
+  const countText =
+    section === "missed" && searchResults === null && !selectedDayKey
+      ? `${missed.length} ${missed.length === 1 ? "reminder" : "reminders"}`
+      : `${visibleItems.length} ${visibleItems.length === 1 ? "note" : "notes"}`;
+
+  const useGroupedTimeline =
+    section === "all" &&
+    searchResults === null &&
+    !selectedDayKey &&
+    !activeTag;
 
   return (
-    <div className="app-shell">
-      <a href="#main-content" className="skip-link">
-        Skip to notes list
-      </a>
+    <>
+      {isCompactViewport ? (
+        selectedItem ? (
+          <DetailPopup
+            item={selectedItem}
+            now={now}
+            defaultTimezone={settings.default_timezone}
+            importedKeybindings={importedKeybindings}
+            isCompactViewport
+            isTrashView={section === "trash" && searchResults === null}
+            voiceConfig={{
+              enabled: settings.voice_enabled,
+              mode: settings.voice_mode,
+              shortcut: settings.voice_shortcut,
+            }}
+            onItemSaved={(updated) => {
+              setSelectedItem(updated);
+              void refreshAll();
+            }}
+            onClose={() => setSelectedItem(null)}
+            onToggleDone={(it) => void handleToggleDone(it)}
+            onSoftDelete={(it) => void handleDeleteOrRestore(it)}
+          />
+        ) : (
+          <CompactGlanceView
+            items={compactListItems}
+            nextUpItem={nextUpItem}
+            selectedId={null}
+            now={now}
+            captureInputRef={compactCaptureRef}
+            searchInputRef={compactSearchRef}
+            showSearch={compactSearchOpen}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onCloseSearch={() => setCompactSearchOpen(false)}
+            onQuickAdd={handleQuickCaptureSubmit}
+            onSelectItem={(item) => setSelectedItem(item)}
+            onOpenMain={() => void resizeWindowPreset("full")}
+          />
+        )
+      ) : (
+        <div className="timeline-shell">
+          <a href="#main-list" className="skip-link">
+            Skip to notes list
+          </a>
 
-      <aside className="sidebar" aria-label="Sections and tags">
-        <div className="sidebar-brand">
-          <h1>Notify Notes</h1>
-          <button
-            type="button"
-            className="btn btn-icon"
-            aria-label="Keyboard shortcuts"
-            onClick={() => setShowShortcuts(true)}
-          >
-            <Keyboard size={15} aria-hidden="true" />
-          </button>
-        </div>
+          <aside className="timeline-sidebar" aria-label="Navigation and calendar">
+            <h1 className="timeline-brand">Notify Notes</h1>
 
-        <nav className="nav-group" aria-label="Primary sections">
-          {(
-            [
-              ["today", "Today", Sun, sectionCounts.today],
-              ["upcoming", "Upcoming", Calendar, sectionCounts.upcoming],
-              ["someday", "Someday", Inbox, sectionCounts.someday],
-              ["done", "Done", CheckSquare, sectionCounts.done],
-              ["missed", "Missed", AlertTriangle, missed.length],
-              ["trash", "Trash", Trash2, trashItems.length],
-            ] as const
-          ).map(([key, label, Icon, count]) => (
-            <button
-              key={key}
-              type="button"
-              className="nav-btn"
-              aria-current={section === key && !activeTag && searchResults === null ? "page" : undefined}
-              onClick={() => {
-                setSearchQuery("");
-                setActiveTag(null);
-                setSection(key);
-              }}
-            >
-              <span className="nav-btn-left">
-                <Icon size={15} aria-hidden="true" />
-                <span className="nav-btn-label">{label}</span>
-              </span>
-              <span
-                className={`count-pill ${
-                  key === "missed" && count > 0 ? "count-pill-danger" : ""
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          ))}
-        </nav>
+            <div>
+              <label htmlFor="global-search-input" className="sr-only">
+                Search notes and tags
+              </label>
+              <input
+                ref={searchInputRef}
+                id="global-search-input"
+                name="search"
+                type="search"
+                autoComplete="off"
+                className="timeline-search-input"
+                placeholder="Search (Ctrl+K)"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
 
-        {allTags.length > 0 && (
-          <div className="nav-group">
-            <p className="nav-group-label">Tags</p>
-            {allTags.map(([tag, count]) => (
-              <button
-                key={tag}
-                type="button"
-                className="nav-btn"
-                aria-current={activeTag === tag ? "page" : undefined}
-                onClick={() => {
-                  setSearchQuery("");
-                  setSection("someday");
-                  setActiveTag(activeTag === tag ? null : tag);
-                }}
-              >
-                <span className="nav-btn-left">
-                  <Tag size={14} aria-hidden="true" />
-                  <span className="nav-btn-label">#{tag}</span>
-                </span>
-                <span className="count-pill">{count}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "2px" }}>
-          <button
-            type="button"
-            className="nav-btn"
-            onClick={() => setShowBackup(true)}
-          >
-            <span className="nav-btn-left">
-              <Cloud size={15} aria-hidden="true" />
-              <span className="nav-btn-label">Backup &amp; Restore</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="nav-btn"
-            onClick={() => setShowSettings(true)}
-          >
-            <span className="nav-btn-left">
-              <SettingsIcon size={15} aria-hidden="true" />
-              <span className="nav-btn-label">Settings</span>
-            </span>
-          </button>
-        </div>
-      </aside>
-
-      <main id="main-content" className="workspace">
-        <header className="topbar">
-          <div className="search-box">
-            <Search size={15} aria-hidden="true" style={{ color: "var(--color-fg-muted)" }} />
-            <label htmlFor="global-search-input" className="sr-only">
-              Search notes and tasks
-            </label>
-            <input
-              ref={searchInputRef}
-              id="global-search-input"
-              name="search"
-              type="search"
-              autoComplete="off"
-              placeholder="Search notes & tags (Ctrl+K)…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-
-          <div className="topbar-actions" style={{ position: "relative" }}>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setShowQuickCapture(true)}
-            >
-              <Sparkles size={14} aria-hidden="true" />
-              <span>Quick Capture</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void handleCreateBlankNote()}
-            >
-              <FilePlus size={14} aria-hidden="true" />
-              <span>New Note</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn"
-              aria-expanded={showTemplatesMenu}
-              onClick={() => setShowTemplatesMenu((v) => !v)}
-            >
-              <span>Templates</span>
-            </button>
-
-            {showTemplatesMenu && (
-              <div
-                role="menu"
-                aria-label="Note templates"
-                style={{
-                  position: "absolute",
-                  top: "42px",
-                  right: 0,
-                  zIndex: 30,
-                  minWidth: "180px",
-                  backgroundColor: "var(--color-surface)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "var(--radius-md)",
-                  boxShadow: "var(--shadow-md)",
-                  padding: "4px",
-                }}
-              >
-                {templates.map((tmpl) => (
+            <div className="week-strip" role="group" aria-label="Week filter">
+              {weekStrip.map((day) => {
+                const isSelected = selectedDayKey === day.dayKey;
+                return (
                   <button
-                    key={tmpl.id}
+                    key={day.dayKey}
                     type="button"
-                    role="menuitem"
-                    className="nav-btn"
-                    onClick={() => void handleCreateFromTemplate(tmpl)}
+                    aria-pressed={isSelected}
+                    aria-label={`${day.dayLetter} ${day.dateNum}`}
+                    className={[
+                      "week-day-btn",
+                      day.isToday ? "is-today" : "",
+                      isSelected ? "is-selected" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onClick={() => {
+                      setSearchQuery("");
+                      setActiveTag(null);
+                      setSelectedDayKey(isSelected ? null : day.dayKey);
+                    }}
                   >
-                    <span>{tmpl.name}</span>
+                    <span className="week-day-letter">{day.dayLetter}</span>
+                    <span className="week-day-num">{day.dateNum}</span>
+                    <span
+                      className={`week-day-dot ${day.hasDue ? "has-due" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <nav className="timeline-nav" aria-label="Views">
+              {(
+                [
+                  ["all", "All", sectionCounts.all],
+                  ["today", "Today", sectionCounts.today],
+                  ["upcoming", "Upcoming", sectionCounts.upcoming],
+                  ["someday", "Someday", sectionCounts.someday],
+                  ["done", "Done", sectionCounts.done],
+                  ["missed", "Missed", missed.length],
+                  ["trash", "Trash", trashItems.length],
+                ] as const
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="timeline-nav-btn"
+                  aria-current={
+                    section === key &&
+                    !selectedDayKey &&
+                    !activeTag &&
+                    searchResults === null
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedDayKey(null);
+                    setActiveTag(null);
+                    setSection(key);
+                  }}
+                >
+                  <span>{label}</span>
+                  <span
+                    className={`timeline-nav-count ${
+                      key === "missed" && count > 0 ? "is-overdue" : ""
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </nav>
+
+            {allTags.length > 0 && (
+              <div className="timeline-sidebar-tags" aria-label="Tags">
+                {allTags.map(([tag, count]) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className="timeline-nav-btn"
+                    aria-current={activeTag === tag ? "page" : undefined}
+                    onClick={() => {
+                      setSearchQuery("");
+                      setSelectedDayKey(null);
+                      setSection("all");
+                      setActiveTag(activeTag === tag ? null : tag);
+                    }}
+                  >
+                    <span>#{tag}</span>
+                    <span className="timeline-nav-count">{count}</span>
                   </button>
                 ))}
               </div>
             )}
-          </div>
-        </header>
 
-        <div className="list-header">
-          <h2>{headingText}</h2>
-          <span style={{ fontSize: "12px", color: "var(--color-fg-muted)" }}>
-            <span className="kbd">Ctrl+P</span> Quick Open ·{" "}
-            <span className="kbd">Ctrl+Shift+P</span> Commands
-          </span>
-        </div>
+            <div className="timeline-sidebar-footer">
+              {templates.length > 0 && (
+                <div style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    className="timeline-nav-btn"
+                    aria-expanded={showTemplatesMenu}
+                    onClick={() => setShowTemplatesMenu((v) => !v)}
+                  >
+                    <span>Templates</span>
+                  </button>
+                  {showTemplatesMenu && (
+                    <div
+                      role="menu"
+                      aria-label="Note templates"
+                      style={{
+                        position: "absolute",
+                        bottom: "36px",
+                        left: 0,
+                        zIndex: 30,
+                        width: "190px",
+                        backgroundColor: "var(--surface)",
+                        border: "1px solid var(--line)",
+                        borderRadius: "var(--radius-control)",
+                        padding: "4px",
+                      }}
+                    >
+                      {templates.map((tmpl) => (
+                        <button
+                          key={tmpl.id}
+                          type="button"
+                          role="menuitem"
+                          className="timeline-nav-btn"
+                          onClick={() => void handleCreateFromTemplate(tmpl)}
+                        >
+                          <span>{tmpl.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
-        {section === "missed" && searchResults === null ? (
-          <div className="virtual-scroll" role="region" aria-label="Missed reminders">
-            {missed.length === 0 ? (
-              <div
-                style={{
-                  padding: "40px 24px",
-                  textAlign: "center",
-                  color: "var(--color-fg-muted)",
-                  border: "1px dashed var(--color-border)",
-                  borderRadius: "var(--radius-md)",
-                }}
+              <button
+                type="button"
+                className="timeline-nav-btn"
+                onClick={() => setShowBackup(true)}
               >
-                All caught up — no missed reminders.
+                <span>Backup &amp; restore</span>
+              </button>
+              <button
+                type="button"
+                className="timeline-nav-btn"
+                onClick={() => setShowSettings(true)}
+              >
+                <span>Settings</span>
+              </button>
+              <button
+                type="button"
+                className="timeline-nav-btn"
+                onClick={() => void resizeWindowPreset("compact")}
+              >
+                <span>Compact view</span>
+              </button>
+            </div>
+          </aside>
+
+          <section id="main-list" className="timeline-list-pane" aria-label="Notes list">
+            <form
+              className="timeline-capture-wrap"
+              onSubmit={(e) => void handleMainCaptureSubmit(e)}
+            >
+              <label htmlFor="main-capture-input" className="sr-only">
+                Capture a note or reminder
+              </label>
+              <input
+                ref={captureInputRef}
+                id="main-capture-input"
+                type="text"
+                className="timeline-capture-input"
+                placeholder='Capture note or "call mom in 2h"'
+                autoComplete="off"
+                disabled={submittingCapture}
+                value={captureInput}
+                onChange={(e) => setCaptureInput(e.target.value)}
+              />
+            </form>
+
+            <div className="timeline-list-header">
+              <h2 className="timeline-view-title">{headingText}</h2>
+              <span className="timeline-view-count">{countText}</span>
+            </div>
+
+            {section === "missed" && searchResults === null && !selectedDayKey ? (
+              <div className="timeline-list-scroll" role="region" aria-label="Missed reminders">
+                {missed.length === 0 ? (
+                  <div className="timeline-empty">
+                    Nothing here yet. Type above and press Enter.
+                  </div>
+                ) : (
+                  <div>
+                    {missed.map((m) => (
+                      <div key={m.reminder.id} className="missed-row">
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: "14px", fontWeight: 500 }}>
+                            {m.item_title}
+                          </div>
+                          <div style={{ fontSize: "12px", color: "var(--overdue)" }}>
+                            Due {formatShortDateTime(m.reminder.trigger_at_utc)} ({formatLateness(m.late_seconds)})
+                          </div>
+                        </div>
+
+                        <div className="missed-row-actions">
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={async () => {
+                              await api.acknowledgeReminder(m.reminder.id);
+                              await refreshAll();
+                            }}
+                          >
+                            Mark done
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={async () => {
+                              await api.snoozeReminder(m.reminder.id, 10);
+                              await refreshAll();
+                            }}
+                          >
+                            Snooze 10m
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={async () => {
+                              await api.snoozeReminder(m.reminder.id, 60);
+                              await refreshAll();
+                            }}
+                          >
+                            Snooze 1h
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={async () => {
+                              const it = await api.getItem(m.reminder.item_id);
+                              setSelectedItem(it);
+                            }}
+                          >
+                            Open
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {missed.map((m) => (
-                  <div
-                    key={m.reminder.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "12px",
-                      padding: "10px 14px",
-                      borderRadius: "var(--radius-sm)",
-                      border: "1px solid var(--color-border)",
-                      backgroundColor: "var(--color-surface)",
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600 }}>{m.item_title}</div>
-                      <div style={{ fontSize: "12px", color: "var(--color-danger)" }}>
-                        Due {formatShortDateTime(m.reminder.trigger_at_utc)} ·{" "}
-                        {formatLateness(m.late_seconds)}
-                      </div>
-                    </div>
+              <VirtualizedTaskList
+                items={visibleItems}
+                selectedId={selectedItem?.id ?? null}
+                now={now}
+                groupedTimeline={useGroupedTimeline}
+                isTrashView={section === "trash" && searchResults === null}
+                onSelect={(item) => setSelectedItem(item)}
+                onToggleDone={(item) => void handleToggleDone(item)}
+              />
+            )}
+          </section>
 
-                    <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={async () => {
-                          await api.acknowledgeReminder(m.reminder.id);
-                          await refreshAll();
-                        }}
-                      >
-                        <Check size={14} aria-hidden="true" />
-                        <span>Done</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={async () => {
-                          await api.snoozeReminder(m.reminder.id, 10);
-                          await refreshAll();
-                        }}
-                      >
-                        Snooze 10m
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={async () => {
-                          await api.snoozeReminder(m.reminder.id, 60);
-                          await refreshAll();
-                        }}
-                      >
-                        Snooze 1h
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={async () => {
-                          const it = await api.getItem(m.reminder.item_id);
-                          setSelectedItem(it);
-                        }}
-                      >
-                        Open
-                      </button>
-                    </div>
-                  </div>
-                ))}
+          <main className="timeline-editor-pane" aria-label="Note workspace">
+            {selectedItem ? (
+              <DetailPopup
+                item={selectedItem}
+                now={now}
+                defaultTimezone={settings.default_timezone}
+                importedKeybindings={importedKeybindings}
+                isTrashView={section === "trash" && searchResults === null}
+                voiceConfig={{
+                  enabled: settings.voice_enabled,
+                  mode: settings.voice_mode,
+                  shortcut: settings.voice_shortcut,
+                }}
+                onItemSaved={(updated) => {
+                  setSelectedItem(updated);
+                  void refreshAll();
+                }}
+                onClose={() => setSelectedItem(null)}
+                onToggleDone={(it) => void handleToggleDone(it)}
+                onSoftDelete={(it) => void handleDeleteOrRestore(it)}
+              />
+            ) : (
+              <div className="timeline-editor-empty">
+                Select a note to read or edit it.
               </div>
             )}
-          </div>
-        ) : (
-          <VirtualizedTaskList
-            items={visibleItems}
-            selectedId={selectedItem?.id ?? null}
-            compact={settings.compact_mode}
-            isTrashView={section === "trash" && searchResults === null}
-            onSelect={(item) => setSelectedItem(item)}
-            onToggleDone={(item) => void handleToggleDone(item)}
-            onDeleteOrRestore={(item) => void handleDeleteOrRestore(item)}
-          />
-        )}
-      </main>
-
-      {selectedItem && (
-        <DetailPopup
-          item={selectedItem}
-          defaultTimezone={settings.default_timezone}
-          importedKeybindings={importedKeybindings}
-          voiceConfig={{
-            enabled: settings.voice_enabled,
-            mode: settings.voice_mode,
-            shortcut: settings.voice_shortcut,
-          }}
-          onItemSaved={(updated) => {
-            setSelectedItem(updated);
-            void refreshAll();
-          }}
-          onClose={() => setSelectedItem(null)}
-          onSoftDelete={(it) => void handleDeleteOrRestore(it)}
-        />
+          </main>
+        </div>
       )}
 
       {showQuickCapture && (
@@ -783,8 +960,7 @@ export function App() {
           {toast.undoItemId && (
             <button
               type="button"
-              className="btn btn-primary"
-              style={{ minHeight: "28px", padding: "3px 10px" }}
+              className="btn"
               onClick={async () => {
                 if (toast.undoItemId) {
                   await api.restoreItem(toast.undoItemId);
@@ -798,7 +974,6 @@ export function App() {
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }
-

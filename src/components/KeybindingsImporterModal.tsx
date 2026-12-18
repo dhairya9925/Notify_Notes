@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, FileCode, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { KeybindingsImportReport, MappedKeybinding } from "../lib/types";
 
@@ -98,19 +97,16 @@ export function KeybindingsImporterModal({
             borderBottom: "1px solid var(--color-border)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <FileCode size={16} aria-hidden="true" style={{ color: "var(--color-primary)" }} />
-            <h2 id="kb-importer-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
-              Import VS Code keybindings.json
-            </h2>
-          </div>
+          <h2 id="kb-importer-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            Import VS Code keybindings
+          </h2>
           <button
             type="button"
-            className="btn btn-icon"
+            className="btn-quiet"
             aria-label="Close keybindings importer"
             onClick={onClose}
           >
-            <X size={15} aria-hidden="true" />
+            Close
           </button>
         </div>
 
@@ -228,16 +224,8 @@ export function KeybindingsImporterModal({
                           <strong>{m.editor_action}</strong> ({m.vscode_command})
                         </span>
                         {m.has_desktop_conflict && (
-                          <span
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "4px",
-                              color: "var(--color-warning)",
-                            }}
-                          >
-                            <AlertTriangle size={12} aria-hidden="true" />
-                            {m.conflict_reason}
+                          <span style={{ color: "var(--overdue)" }}>
+                            Conflict: {m.conflict_reason}
                           </span>
                         )}
                       </span>
@@ -284,8 +272,7 @@ export function KeybindingsImporterModal({
               className="btn btn-primary"
               onClick={() => void handleApply()}
             >
-              <Check size={14} aria-hidden="true" />
-              <span>Apply Shortcuts</span>
+              Apply shortcuts
             </button>
           </div>
         </div>

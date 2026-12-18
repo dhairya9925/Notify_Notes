@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Excalidraw, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import { Check, Download, FileImage, FileText, X } from "lucide-react";
 import { api } from "../lib/api";
 import {
   base64ToUtf8,
@@ -354,8 +353,7 @@ export function ExcalidrawWhiteboard({
               style={{ minHeight: "28px", padding: "2px 8px", fontSize: "12px" }}
               onClick={() => void handleExportSvg()}
             >
-              <Download size={12} aria-hidden="true" />
-              <span>SVG</span>
+              SVG
             </button>
             <button
               type="button"
@@ -363,8 +361,7 @@ export function ExcalidrawWhiteboard({
               style={{ minHeight: "28px", padding: "2px 8px", fontSize: "12px" }}
               onClick={() => void handleExportPng()}
             >
-              <FileImage size={12} aria-hidden="true" />
-              <span>PNG</span>
+              PNG
             </button>
             <button
               type="button"
@@ -372,8 +369,7 @@ export function ExcalidrawWhiteboard({
               style={{ minHeight: "28px", padding: "2px 8px", fontSize: "12px" }}
               onClick={() => void handleExportPdf()}
             >
-              <FileText size={12} aria-hidden="true" />
-              <span>PDF</span>
+              PDF
             </button>
 
             <button
@@ -382,8 +378,7 @@ export function ExcalidrawWhiteboard({
               style={{ minHeight: "28px", padding: "4px 10px", fontSize: "12px" }}
               onClick={onClose}
             >
-              <X size={13} aria-hidden="true" />
-              <span>Cancel</span>
+              Cancel
             </button>
             <button
               type="button"
@@ -392,8 +387,7 @@ export function ExcalidrawWhiteboard({
               style={{ minHeight: "28px", padding: "4px 12px", fontSize: "12px" }}
               onClick={() => void handleSaveAndInsert()}
             >
-              <Check size={13} aria-hidden="true" />
-              <span>{saving ? "Saving…" : drawingId ? "Save Drawing" : "Insert into Note"}</span>
+              {saving ? "Saving…" : drawingId ? "Save drawing" : "Insert into note"}
             </button>
           </div>
         </div>

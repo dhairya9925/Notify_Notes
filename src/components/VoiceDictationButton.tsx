@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Square } from "lucide-react";
 import { api } from "../lib/api";
 import { MicrophoneRecorder, trimSilencePcm16Client } from "../lib/audioVad";
 
@@ -86,27 +85,22 @@ export function VoiceDictationButton({
       {mode === "push_to_talk" ? (
         <button
           type="button"
-          className={`btn ${state === "recording" ? "btn-danger" : ""}`}
-          style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
+          className={`btn-quiet ${state === "recording" ? "is-danger" : ""}`}
           disabled={state === "transcribing"}
           onPointerDown={() => void startRecording()}
           onPointerUp={() => void stopAndTranscribe()}
           aria-label="Hold to dictate"
         >
-          <Mic size={13} aria-hidden="true" />
-          <span>
-            {state === "recording"
-              ? "Listening…"
-              : state === "transcribing"
-                ? "Transcribing…"
-                : "Hold to Talk"}
-          </span>
+          {state === "recording"
+            ? "Listening…"
+            : state === "transcribing"
+              ? "Transcribing…"
+              : "Hold to dictate"}
         </button>
       ) : (
         <button
           type="button"
-          className={`btn ${state === "recording" ? "btn-danger" : ""}`}
-          style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
+          className={`btn-quiet ${state === "recording" ? "is-danger" : ""}`}
           disabled={state === "transcribing"}
           aria-pressed={state === "recording"}
           onClick={() => {
@@ -117,18 +111,11 @@ export function VoiceDictationButton({
             }
           }}
         >
-          {state === "recording" ? (
-            <Square size={12} aria-hidden="true" />
-          ) : (
-            <Mic size={13} aria-hidden="true" />
-          )}
-          <span>
-            {state === "recording"
-              ? "Recording… Stop"
-              : state === "transcribing"
-                ? "Transcribing…"
-                : `Dictate (${shortcut})`}
-          </span>
+          {state === "recording"
+            ? "Stop recording"
+            : state === "transcribing"
+              ? "Transcribing…"
+              : "Dictate"}
         </button>
       )}
 

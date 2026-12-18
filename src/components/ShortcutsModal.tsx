@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { X } from "lucide-react";
 
 interface ShortcutsModalProps {
   onClose: () => void;
@@ -62,16 +61,16 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
             borderBottom: "1px solid var(--color-border)",
           }}
         >
-          <h2 id="shortcuts-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
-            Keyboard Shortcuts
+          <h2 id="shortcuts-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            Keyboard shortcuts
           </h2>
           <button
             type="button"
-            className="btn btn-icon"
+            className="btn-quiet"
             aria-label="Close shortcuts"
             onClick={onClose}
           >
-            <X size={15} aria-hidden="true" />
+            Close
           </button>
         </div>
 

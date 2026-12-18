@@ -1,15 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Cloud,
-  Download,
-  FolderOpen,
-  HardDrive,
-  Lock,
-  RefreshCw,
-  ShieldCheck,
-  Upload,
-  X,
-} from "lucide-react";
 import { api } from "../lib/api";
 import { formatShortDateTime } from "../lib/dates";
 import type { BackupStatusInfo, RemoteBackupEntry } from "../lib/types";
@@ -100,19 +89,16 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
             borderBottom: "1px solid var(--color-border)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Cloud size={17} aria-hidden="true" style={{ color: "var(--color-primary)" }} />
-            <h2 id="backup-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
-              Backup, Restore &amp; Export
-            </h2>
-          </div>
+          <h2 id="backup-heading" style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            Backup, restore &amp; export
+          </h2>
           <button
             type="button"
-            className="btn btn-icon"
+            className="btn-quiet"
             aria-label="Close backup dialog"
             onClick={onClose}
           >
-            <X size={15} aria-hidden="true" />
+            Close
           </button>
         </div>
 
@@ -168,8 +154,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   })
                 }
               >
-                <Upload size={14} aria-hidden="true" />
-                <span>Back Up Now</span>
+                Back up now
               </button>
             )}
           </div>
@@ -206,9 +191,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               gap: "8px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700 }}>
-              <Lock size={14} aria-hidden="true" />
-              <span>Passphrase Encryption (AES-256-GCM)</span>
+            <div style={{ fontWeight: 600 }}>
+              Passphrase encryption (AES-256-GCM)
             </div>
             <p style={{ margin: 0, fontSize: "12px", color: "var(--color-fg-muted)" }}>
               Stored in GNOME Keyring. On by default — a lost passphrase cannot be recovered.
@@ -253,8 +237,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   })
                 }
               >
-                <ShieldCheck size={14} aria-hidden="true" />
-                <span>Save Key</span>
+                Save key
               </button>
             </div>
           </div>
@@ -330,8 +313,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                       void runAction("Refreshing Drive snapshots…", loadBackupInfo)
                     }
                   >
-                    <RefreshCw size={14} aria-hidden="true" />
-                    <span>Refresh List</span>
+                    Refresh list
                   </button>
                   <button
                     type="button"
@@ -445,9 +427,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               gap: "8px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700 }}>
-              <HardDrive size={14} aria-hidden="true" />
-              <span>Local Open Export &amp; Import (Markdown + JSON)</span>
+            <div style={{ fontWeight: 600 }}>
+              Local open export &amp; import (Markdown + JSON)
             </div>
 
             <div style={{ display: "flex", gap: "8px" }}>
@@ -480,8 +461,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   })
                 }
               >
-                <FolderOpen size={14} aria-hidden="true" />
-                <span>Export</span>
+                Export
               </button>
             </div>
 
@@ -512,8 +492,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   })
                 }
               >
-                <Download size={14} aria-hidden="true" />
-                <span>Import</span>
+                Import
               </button>
             </div>
           </div>
