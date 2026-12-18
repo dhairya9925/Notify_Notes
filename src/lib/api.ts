@@ -75,6 +75,9 @@ function loadDemoState(): DemoState {
       voice_language: "",
       voice_mode: "toggle",
       voice_shortcut: "Ctrl+Shift+V",
+      glass_preset: "midnight",
+      glass_tint: "#2a3d85",
+      glass_intensity: 35,
     },
   };
 }

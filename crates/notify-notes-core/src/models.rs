@@ -261,6 +261,12 @@ pub struct AppSettings {
     pub voice_mode: String,
     #[serde(default = "default_voice_shortcut")]
     pub voice_shortcut: String,
+    #[serde(default = "default_glass_preset")]
+    pub glass_preset: String,
+    #[serde(default = "default_glass_tint")]
+    pub glass_tint: String,
+    #[serde(default = "default_glass_intensity")]
+    pub glass_intensity: u8,
 }
 
 impl Default for AppSettings {
@@ -278,6 +284,9 @@ impl Default for AppSettings {
             voice_language: String::new(),
             voice_mode: default_voice_mode(),
             voice_shortcut: default_voice_shortcut(),
+            glass_preset: default_glass_preset(),
+            glass_tint: default_glass_tint(),
+            glass_intensity: default_glass_intensity(),
         }
     }
 }
@@ -308,6 +317,18 @@ fn default_voice_mode() -> String {
 
 fn default_voice_shortcut() -> String {
     "Ctrl+Shift+V".to_string()
+}
+
+fn default_glass_preset() -> String {
+    "midnight".to_string()
+}
+
+fn default_glass_tint() -> String {
+    "#2a3d85".to_string()
+}
+
+fn default_glass_intensity() -> u8 {
+    35
 }
 
 /// Complete serializable data bundle for open Markdown+JSON backups and restores.

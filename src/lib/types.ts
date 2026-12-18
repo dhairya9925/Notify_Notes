@@ -91,6 +91,9 @@ export interface AppSettings {
   voice_language: string;
   voice_mode: "toggle" | "push_to_talk";
   voice_shortcut: string;
+  glass_preset: string;
+  glass_tint: string;
+  glass_intensity: number;
 }
 
 export interface DaemonStatus {

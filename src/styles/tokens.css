@@ -18,6 +18,17 @@
   --highlight: rgba(255, 255, 255, 0.22);
   --line: rgba(255, 255, 255, 0.09);
 
+  /* Customizable ambient glass variables (calm 35% Midnight default) */
+  --orb-1: #2a3d85;
+  --orb-2: #1c5a63;
+  --orb-3: #4b2c70;
+  --orb-opacity-1: 0.263;
+  --orb-opacity-2: 0.21;
+  --orb-opacity-3: 0.228;
+  --glass-surface-top: rgba(255, 255, 255, 0.052);
+  --glass-surface-bottom: rgba(255, 255, 255, 0.019);
+  --glass-specular: rgba(255, 255, 255, 0.059);
+
   /* Compatibility aliases for shared editor/modal pieces */
   --font-ui: var(--font-sans);
   --font-prose: var(--font-sans);

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { applyGlassTheme, GLASS_PRESETS } from "../lib/glassTheme";
 import type { AppSettings, DaemonStatus } from "../lib/types";
 
 interface SettingsModalProps {
@@ -22,18 +23,29 @@ export function SettingsModal({
   const [hasSttKey, setHasSttKey] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const handleDismiss = useCallback(() => {
+    applyGlassTheme(settings);
+    onClose();
+  }, [onClose, settings]);
+
+  const updateColorDraft = (patch: Partial<AppSettings>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    applyGlassTheme(next);
+  };
+
   useEffect(() => {
     void api.daemonStatus().then(setStatus).catch(() => {});
     void api.hasSttApiKey().then(setHasSttKey).catch(() => {});
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        handleDismiss();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [handleDismiss]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,7 +77,7 @@ export function SettingsModal({
       className="modal-backdrop"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleDismiss();
       }}
     >
       <section
@@ -90,7 +102,7 @@ export function SettingsModal({
             type="button"
             className="btn-quiet"
             aria-label="Close settings"
-            onClick={onClose}
+            onClick={handleDismiss}
           >
             Close
           </button>
@@ -106,6 +118,108 @@ export function SettingsModal({
             gap: "14px",
           }}
         >
+          <div className="settings-color-box">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+              }}
+            >
+              <span style={{ fontSize: "12.5px", fontWeight: 500, color: "var(--muted)" }}>
+                Window color &amp; brightness
+              </span>
+              <button
+                type="button"
+                className="btn-quiet"
+                onClick={() =>
+                  updateColorDraft({
+                    glass_preset: "midnight",
+                    glass_tint: "#2a3d85",
+                    glass_intensity: 35,
+                  })
+                }
+              >
+                Reset
+              </button>
+            </div>
+
+            <div className="color-preset-grid" role="group" aria-label="Color presets">
+              {GLASS_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="color-preset-btn"
+                  aria-pressed={draft.glass_preset === preset.id}
+                  onClick={() =>
+                    updateColorDraft({
+                      glass_preset: preset.id,
+                      glass_tint: preset.swatch,
+                    })
+                  }
+                >
+                  <span
+                    className="color-preset-swatch"
+                    style={{ backgroundColor: preset.swatch }}
+                    aria-hidden="true"
+                  />
+                  <span>{preset.label}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className="color-preset-btn"
+                aria-pressed={draft.glass_preset === "custom"}
+                onClick={() => updateColorDraft({ glass_preset: "custom" })}
+              >
+                <span
+                  className="color-preset-swatch"
+                  style={{ backgroundColor: draft.glass_tint }}
+                  aria-hidden="true"
+                />
+                <span>Custom</span>
+              </button>
+            </div>
+
+            <div className="color-controls-row">
+              <label className="color-picker-chip">
+                <input
+                  type="color"
+                  className="color-picker-input"
+                  aria-label="Custom glass tint color"
+                  value={draft.glass_tint}
+                  onChange={(e) =>
+                    updateColorDraft({
+                      glass_preset: "custom",
+                      glass_tint: e.target.value,
+                    })
+                  }
+                />
+                <span>{draft.glass_tint}</span>
+              </label>
+
+              <label className="color-range-wrap">
+                <span>Glow</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  className="color-range-input"
+                  aria-label="Ambient glow brightness"
+                  value={draft.glass_intensity}
+                  onChange={(e) =>
+                    updateColorDraft({ glass_intensity: Number(e.target.value) })
+                  }
+                />
+                <span style={{ minWidth: "36px", textAlign: "right", color: "var(--text)" }}>
+                  {draft.glass_intensity}%
+                </span>
+              </label>
+            </div>
+          </div>
+
           <label className="field-label">
             Appearance
             <select
@@ -316,7 +430,7 @@ export function SettingsModal({
             </button>
 
             <div style={{ display: "flex", gap: "8px" }}>
-              <button type="button" className="btn" onClick={onClose}>
+              <button type="button" className="btn" onClick={handleDismiss}>
                 Cancel
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>

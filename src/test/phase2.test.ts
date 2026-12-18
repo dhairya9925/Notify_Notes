@@ -14,6 +14,7 @@ import {
   getNextUpItem,
   getRowTitleAndPreview,
 } from "../lib/timeline";
+import { computeGlassCssVars } from "../lib/glassTheme";
 import type { Item } from "../lib/types";
 
 describe("Markdown sanitization", () => {
@@ -139,6 +140,24 @@ describe("Timeline dates, week strip, and Now grouping", () => {
       isUntitled: true,
       preview: "Hello world",
     });
+  });
+
+  it("scales ambient glass variables by preset, custom tint, and intensity", () => {
+    const dark = computeGlassCssVars({
+      glass_preset: "graphite",
+      glass_tint: "#252932",
+      glass_intensity: 0,
+    });
+    expect(dark["--orb-opacity-1"]).toBe("0.000");
+    expect(dark["--backdrop"]).toBe("#08090c");
+
+    const custom = computeGlassCssVars({
+      glass_preset: "custom",
+      glass_tint: "#1055cc",
+      glass_intensity: 50,
+    });
+    expect(custom["--orb-opacity-1"]).toBe("0.375");
+    expect(custom["--accent"]).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
 

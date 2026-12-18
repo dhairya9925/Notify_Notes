@@ -12,6 +12,7 @@ import { ShortcutsModal } from "./components/ShortcutsModal";
 import { VirtualizedTaskList } from "./components/VirtualizedTaskList";
 import { WindowControls } from "./components/WindowControls";
 import { api } from "./lib/api";
+import { applyGlassTheme } from "./lib/glassTheme";
 import {
   formatLateness,
   formatShortDateTime,
@@ -60,6 +61,9 @@ export function App() {
     voice_language: "",
     voice_mode: "toggle",
     voice_shortcut: "Ctrl+Shift+V",
+    glass_preset: "midnight",
+    glass_tint: "#2a3d85",
+    glass_intensity: 35,
   });
 
   const [now, setNow] = useState(() => new Date());
@@ -153,6 +157,12 @@ export function App() {
           loadedSettings.default_timezone === "UTC" && guessedTz !== "UTC"
             ? guessedTz
             : loadedSettings.default_timezone,
+        glass_preset: loadedSettings.glass_preset || "midnight",
+        glass_tint: loadedSettings.glass_tint || "#2a3d85",
+        glass_intensity:
+          typeof loadedSettings.glass_intensity === "number"
+            ? loadedSettings.glass_intensity
+            : 35,
       };
       setSettings(effectiveSettings);
       await refreshAll(effectiveSettings.default_timezone);
@@ -176,7 +186,8 @@ export function App() {
     } else {
       root.setAttribute("data-theme", settings.theme);
     }
-  }, [settings.theme]);
+    applyGlassTheme(settings);
+  }, [settings]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
