@@ -459,14 +459,12 @@ textarea:focus-visible,
   font-weight: 500;
 }
 
-/* Compact Single-Row Done / Missed / Trash Icon Controls */
+/* Individual Liquid-Glass Pills for Done / Missed / Trash */
 .sidebar-utility-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 7px;
+  margin-top: 8px;
 }
 
 .sidebar-utility-btn {
@@ -475,18 +473,32 @@ textarea:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 32px;
+  height: 31px;
   padding: 0 6px;
   border: none;
-  border-radius: 12px;
-  background: transparent;
+  border-radius: 999px;
+  background: var(--glass-1);
   color: var(--muted);
-  transition: background-color 120ms ease, color 120ms ease;
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
 .sidebar-utility-btn:hover {
-  background: var(--glass-1);
+  background: var(--glass-2);
   color: var(--text);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    inset 0 1px 0 var(--highlight);
+}
+
+.sidebar-utility-btn.is-trash:hover {
+  color: var(--overdue);
+  background: rgba(255, 159, 140, 0.16);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 159, 140, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .sidebar-utility-btn[aria-current="page"] {
@@ -494,20 +506,46 @@ textarea:focus-visible,
   color: var(--text);
   box-shadow:
     inset 0 1px 0 var(--highlight),
-    inset 0 0 1px 1px rgba(255, 255, 255, 0.09);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 6px 16px -8px rgba(0, 0, 0, 0.65);
 }
 
+.sidebar-utility-btn.is-done[aria-current="page"] {
+  color: var(--accent);
+  background: rgba(169, 188, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    inset 0 0 0 1px rgba(169, 188, 255, 0.36);
+}
+
+.sidebar-utility-btn.is-trash[aria-current="page"],
 .sidebar-utility-btn.has-overdue {
   color: var(--overdue);
+  background: rgba(255, 159, 140, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 159, 140, 0.32);
+}
+
+.sidebar-utility-count {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.78;
+}
+
+.sidebar-utility-count.is-overdue {
+  color: var(--overdue);
+  opacity: 1;
 }
 
 .sidebar-utility-btn::after {
   content: attr(data-tooltip);
   position: absolute;
-  bottom: calc(100% + 7px);
+  bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--edge);
   background: rgba(20, 24, 34, 0.96);
@@ -536,80 +574,6 @@ textarea:focus-visible,
 .sidebar-utility-btn:hover::after,
 .sidebar-utility-btn:focus-visible::after {
   opacity: 1;
-}
-
-/* CSS-drawn glyphs for Done, Missed, Trash */
-.nav-glyph {
-  position: relative;
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-
-.nav-glyph-done::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 1px;
-  width: 5px;
-  height: 9px;
-  border-right: 1.7px solid currentColor;
-  border-bottom: 1.7px solid currentColor;
-  transform: rotate(42deg);
-}
-
-.nav-glyph-missed {
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-
-.nav-glyph-missed::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 2.5px;
-  width: 1.5px;
-  height: 4.5px;
-  border-radius: 1px;
-  background: currentColor;
-  transform: translateX(-50%);
-}
-
-.nav-glyph-missed::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 2px;
-  width: 1.7px;
-  height: 1.7px;
-  border-radius: 50%;
-  background: currentColor;
-  transform: translateX(-50%);
-}
-
-.nav-glyph-trash::before {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 1px;
-  right: 1px;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  box-shadow: 0 -2px 0 -0.5px currentColor;
-}
-
-.nav-glyph-trash::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 2.5px;
-  right: 2.5px;
-  bottom: 1px;
-  border: 1.5px solid currentColor;
-  border-top: none;
-  border-radius: 0 0 2px 2px;
 }
 
 .timeline-sidebar-tags {

@@ -44,6 +44,63 @@ type SectionKey =
 
 const COMPACT_BREAKPOINT = 720;
 
+function StatusGlyph({ kind }: { kind: "done" | "missed" | "trash" }) {
+  if (kind === "done") {
+    return (
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="8" cy="8" r="6" />
+        <path d="M5.4 8.2l1.8 1.8 3.4-3.7" />
+      </svg>
+    );
+  }
+  if (kind === "missed") {
+    return (
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="8" cy="8" r="6" />
+        <path d="M8 5v3.4" />
+        <circle cx="8" cy="11.1" r="0.7" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 4.5h10" />
+      <path d="M6.2 4.5V3.1a.6.6 0 0 1 .6-.6h2.4a.6.6 0 0 1 .6.6v1.4" />
+      <path d="M4.8 4.5l.6 8a1 1 0 0 0 1 .9h3.2a1 1 0 0 0 1-.9l.6-8" />
+    </svg>
+  );
+}
+
 export function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [trashItems, setTrashItems] = useState<Item[]>([]);
@@ -747,11 +804,11 @@ export function App() {
                     <button
                       key={key}
                       type="button"
-                      className={`sidebar-utility-btn ${
+                      className={`sidebar-utility-btn is-${key} ${
                         key === "missed" && count > 0 ? "has-overdue" : ""
                       }`}
                       aria-label={`${label} (${count})`}
-                      data-tooltip={`${label} (${count})`}
+                      data-tooltip={`${label} · ${count}`}
                       aria-current={isActive ? "page" : undefined}
                       onClick={() => {
                         setSearchQuery("");
@@ -760,9 +817,9 @@ export function App() {
                         setSection(key);
                       }}
                     >
-                      <span className={`nav-glyph nav-glyph-${key}`} aria-hidden="true" />
+                      <StatusGlyph kind={key} />
                       <span
-                        className={`timeline-nav-count ${
+                        className={`sidebar-utility-count ${
                           key === "missed" && count > 0 ? "is-overdue" : ""
                         }`}
                       >
