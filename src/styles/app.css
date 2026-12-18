@@ -14,7 +14,7 @@ body,
   font-size: 14px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
-  background-color: var(--backdrop);
+  background-color: transparent;
   color: var(--text);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
@@ -91,19 +91,21 @@ textarea:focus-visible,
   left: 10px;
 }
 
-/* Root Stage & Ambient Light Orbs (makes backdrop-filter liquid glass visible) */
+/* Root Stage & Ambient Light Orbs (clipped to the 26px rounded glass window) */
 .liquid-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  padding: 6px;
+  padding: 0;
+  border-radius: 26px;
   background-color: var(--backdrop);
   overflow: hidden;
 }
 
 .liquid-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
+  border-radius: 26px;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
@@ -1301,10 +1303,6 @@ textarea:focus-visible,
 }
 
 @media (max-width: 720px) {
-  .liquid-stage {
-    padding: 4px;
-  }
-
   .timeline-editor-scroll {
     padding: 16px 16px 18px;
   }
