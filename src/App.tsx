@@ -6,6 +6,7 @@ import { CommandPalette, type PaletteAction } from "./components/CommandPalette"
 import { CompactGlanceView } from "./components/CompactGlanceView";
 import { DetailPopup } from "./components/DetailPopup";
 import { KeybindingsImporterModal } from "./components/KeybindingsImporterModal";
+import { NotePreviewPane } from "./components/NotePreviewPane";
 import { QuickCaptureModal } from "./components/QuickCaptureModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { ShortcutsModal } from "./components/ShortcutsModal";
@@ -80,6 +81,7 @@ export function App() {
   const [submittingCapture, setSubmittingCapture] = useState(false);
 
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
+  const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [showQuickCapture, setShowQuickCapture] = useState(false);
   const [paletteMode, setPaletteMode] = useState<"commands" | "quick-open" | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -233,7 +235,8 @@ export function App() {
     const created = await api.createItem({ title: "Untitled", status: "note" });
     await refreshAll();
     setSelectedItem(created);
-  }, [refreshAll]);
+    if (!isCompactViewport) setEditingItem(created);
+  }, [isCompactViewport, refreshAll]);
 
   const handleCreateFromTemplate = useCallback(
     async (tmpl: NoteTemplate) => {
@@ -261,8 +264,9 @@ export function App() {
       }
       await refreshAll();
       setSelectedItem(created);
+      if (!isCompactViewport) setEditingItem(created);
     },
-    [refreshAll, settings.default_timezone]
+    [isCompactViewport, refreshAll, settings.default_timezone]
   );
 
   const handleQuickCaptureSubmit = useCallback(
@@ -271,8 +275,9 @@ export function App() {
       setNow(new Date());
       await refreshAll();
       setSelectedItem(created);
+      if (!isCompactViewport) setEditingItem(created);
     },
-    [refreshAll, settings.default_timezone]
+    [isCompactViewport, refreshAll, settings.default_timezone]
   );
 
   const handleMainCaptureSubmit = async (e: React.FormEvent) => {
@@ -499,6 +504,7 @@ export function App() {
     const nextStatus = item.status === "done" ? "todo" : "done";
     const updated = await api.updateItem(item.id, { status: nextStatus });
     if (selectedItem?.id === updated.id) setSelectedItem(updated);
+    if (editingItem?.id === updated.id) setEditingItem(updated);
     await refreshAll();
   };
 
@@ -510,6 +516,9 @@ export function App() {
       await api.softDeleteItem(item.id);
       if (selectedItem?.id === item.id) {
         setSelectedItem(null);
+      }
+      if (editingItem?.id === item.id) {
+        setEditingItem(null);
       }
       showToast(`Moved "${item.title}" to trash`, item.id);
     }
@@ -908,32 +917,48 @@ export function App() {
             </div>
 
             {selectedItem ? (
-              <DetailPopup
+              <NotePreviewPane
                 item={selectedItem}
                 now={now}
-                defaultTimezone={settings.default_timezone}
-                importedKeybindings={importedKeybindings}
                 isTrashView={section === "trash" && searchResults === null}
-                voiceConfig={{
-                  enabled: settings.voice_enabled,
-                  mode: settings.voice_mode,
-                  shortcut: settings.voice_shortcut,
-                }}
-                onItemSaved={(updated) => {
-                  setSelectedItem(updated);
-                  void refreshAll();
-                }}
-                onClose={() => setSelectedItem(null)}
+                onOpenEditor={() => setEditingItem(selectedItem)}
                 onToggleDone={(it) => void handleToggleDone(it)}
                 onSoftDelete={(it) => void handleDeleteOrRestore(it)}
               />
             ) : (
               <div className="timeline-editor-empty">
-                Select a note to read or edit it.
+                Select a note to preview it, then click to write or draw.
               </div>
             )}
           </main>
         </div>
+      )}
+
+      {!isCompactViewport && editingItem && (
+        <DetailPopup
+          isModal
+          item={editingItem}
+          now={now}
+          defaultTimezone={settings.default_timezone}
+          importedKeybindings={importedKeybindings}
+          isTrashView={section === "trash" && searchResults === null}
+          voiceConfig={{
+            enabled: settings.voice_enabled,
+            mode: settings.voice_mode,
+            shortcut: settings.voice_shortcut,
+          }}
+          onItemSaved={(updated) => {
+            setSelectedItem(updated);
+            setEditingItem(updated);
+            void refreshAll();
+          }}
+          onClose={() => {
+            setEditingItem(null);
+            void refreshAll();
+          }}
+          onToggleDone={(it) => void handleToggleDone(it)}
+          onSoftDelete={(it) => void handleDeleteOrRestore(it)}
+        />
       )}
 
       {showQuickCapture && (

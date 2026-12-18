@@ -897,6 +897,92 @@ textarea:focus-visible,
   flex-direction: column;
 }
 
+.timeline-body-area.is-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.timeline-split-editor,
+.timeline-split-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.timeline-split-preview {
+  overflow-y: auto;
+}
+
+.timeline-body-area.is-split .timeline-split-editor {
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding-right: 16px;
+}
+
+.timeline-editor-inner.is-modal-wide {
+  max-width: none;
+}
+
+.detail-modal-backdrop {
+  padding: 5vh 20px 20px;
+}
+
+.detail-popup-modal {
+  width: min(94vw, 940px);
+  height: min(88vh, 740px);
+  max-height: 88vh;
+}
+
+.detail-popup-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 24px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+/* Preview-only Right Pane */
+.preview-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.preview-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--glass-1);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.preview-click-surface {
+  flex: 1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  margin: 4px -16px 0;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.preview-click-surface:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.preview-empty-hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+
 .timeline-details-panel {
   margin-top: 16px;
   padding-top: 14px;
@@ -1219,13 +1305,20 @@ textarea:focus-visible,
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: var(--scrim);
+  background-color: var(--color-scrim, rgba(4, 6, 11, 0.72));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 60;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 8vh 16px 16px;
   overscroll-behavior: contain;
+}
+
+.modal-card,
+.drawing-modal-card {
+  background: linear-gradient(150deg, rgba(24, 28, 38, 0.9), rgba(14, 17, 24, 0.94));
 }
 
 .modal-card {

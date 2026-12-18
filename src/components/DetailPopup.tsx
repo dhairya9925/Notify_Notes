@@ -43,6 +43,7 @@ interface DetailPopupProps {
   defaultTimezone: string;
   importedKeybindings: MappedKeybinding[];
   isCompactViewport?: boolean;
+  isModal?: boolean;
   isTrashView?: boolean;
   voiceConfig: {
     enabled: boolean;
@@ -55,7 +56,7 @@ interface DetailPopupProps {
   onSoftDelete: (item: Item) => void;
 }
 
-type EditorTab = "edit" | "preview";
+type EditorTab = "edit" | "split" | "preview";
 
 function normalizeEditableTitle(raw: string): string {
   const clean = raw.trim();
@@ -71,6 +72,7 @@ export function DetailPopup({
   defaultTimezone,
   importedKeybindings,
   isCompactViewport = false,
+  isModal = false,
   isTrashView = false,
   voiceConfig,
   onItemSaved,
@@ -86,7 +88,7 @@ export function DetailPopup({
   const [isPinned, setIsPinned] = useState(item.is_pinned);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [tab, setTab] = useState<EditorTab>("edit");
+  const [tab, setTab] = useState<EditorTab>(isCompactViewport ? "edit" : "split");
   const [showDetails, setShowDetails] = useState(false);
 
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -203,7 +205,7 @@ export function DetailPopup({
   }, [flushContentAutosave, onClose]);
 
   useEffect(() => {
-    if (!isCompactViewport) return;
+    if (!isCompactViewport && !isModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !drawingModal.open) {
         e.preventDefault();
@@ -212,7 +214,7 @@ export function DetailPopup({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawingModal.open, handleCloseWithAutosave, isCompactViewport]);
+  }, [drawingModal.open, handleCloseWithAutosave, isCompactViewport, isModal]);
 
   const handleMetaUpdate = async (patch: {
     status?: ItemStatus;
@@ -273,9 +275,14 @@ export function DetailPopup({
     activeReminder?.snoozed_until_utc ?? activeReminder?.trigger_at_utc ?? item.due_at_utc;
   const reminderRel = formatRelativeDue(currentReminderIso, now);
 
-  return (
-    <section className="timeline-editor-shell" aria-label="Note editor">
-      {isCompactViewport && (
+  const workspace = (
+    <section
+      className={isModal ? "modal-card detail-popup-modal" : "timeline-editor-shell"}
+      role={isModal ? "dialog" : undefined}
+      aria-modal={isModal ? "true" : undefined}
+      aria-label="Note editor"
+    >
+      {isCompactViewport && !isModal && (
         <div className="glance-detail-topbar" data-tauri-drag-region>
           <button
             type="button"
@@ -287,8 +294,22 @@ export function DetailPopup({
           <WindowControls showMaximize={false} />
         </div>
       )}
+      {isModal && (
+        <div className="detail-popup-topbar">
+          <span style={{ fontSize: "12px", color: "var(--muted)" }}>
+            Edit note · Esc saves &amp; closes
+          </span>
+          <button
+            type="button"
+            className="btn-quiet"
+            onClick={() => void handleCloseWithAutosave()}
+          >
+            Close
+          </button>
+        </div>
+      )}
       <div className="timeline-editor-scroll">
-        <div className="timeline-editor-inner">
+        <div className={`timeline-editor-inner ${isModal ? "is-modal-wide" : ""}`}>
 
           <label htmlFor="detail-popup-title" className="sr-only">
             Note title
@@ -379,6 +400,17 @@ export function DetailPopup({
               >
                 Write
               </button>
+              {!isCompactViewport && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "split"}
+                  className={`btn-quiet ${tab === "split" ? "is-active" : ""}`}
+                  onClick={() => setTab("split")}
+                >
+                  Split
+                </button>
+              )}
               <button
                 type="button"
                 role="tab"
@@ -449,35 +481,40 @@ export function DetailPopup({
             )}
           </div>
 
-          <div className="timeline-body-area">
-            {tab === "edit" ? (
-              <Suspense
-                fallback={
-                  <div style={{ color: "var(--muted)", fontSize: "14px" }}>
-                    Loading editor…
-                  </div>
-                }
-              >
-                <LazyCodeMirrorEditor
-                  ref={editorRef}
-                  value={contentMd}
-                  ariaLabel="Note content"
-                  customKeybindings={importedKeybindings}
-                  onImageFiles={(files) => void handleInsertImageFiles(files)}
-                  onChange={(next) => {
-                    dirtyRef.current = true;
-                    setSaveState("idle");
-                    setContentMd(next);
-                  }}
+          <div className={`timeline-body-area ${tab === "split" && !isCompactViewport ? "is-split" : ""}`}>
+            {tab !== "preview" && (
+              <div className="timeline-split-editor">
+                <Suspense
+                  fallback={
+                    <div style={{ color: "var(--muted)", fontSize: "14px" }}>
+                      Loading editor…
+                    </div>
+                  }
+                >
+                  <LazyCodeMirrorEditor
+                    ref={editorRef}
+                    value={contentMd}
+                    ariaLabel="Note content"
+                    customKeybindings={importedKeybindings}
+                    onImageFiles={(files) => void handleInsertImageFiles(files)}
+                    onChange={(next) => {
+                      dirtyRef.current = true;
+                      setSaveState("idle");
+                      setContentMd(next);
+                    }}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {tab !== "edit" && (
+              <div className="timeline-split-preview">
+                <MarkdownPreviewPane
+                  markdown={contentMd}
+                  blobsById={blobsById}
+                  onEditDrawing={(drawingId) => setDrawingModal({ open: true, drawingId })}
+                  onRemoveMedia={handleRemoveMedia}
                 />
-              </Suspense>
-            ) : (
-              <MarkdownPreviewPane
-                markdown={contentMd}
-                blobsById={blobsById}
-                onEditDrawing={(drawingId) => setDrawingModal({ open: true, drawingId })}
-                onRemoveMedia={handleRemoveMedia}
-              />
+              </div>
             )}
           </div>
 
@@ -615,7 +652,7 @@ export function DetailPopup({
             className="btn-quiet is-danger"
             onClick={() => {
               onSoftDelete(item);
-              if (isCompactViewport) onClose();
+              if (isCompactViewport || isModal) onClose();
             }}
           >
             {isTrashView ? "Restore" : "Move to trash"}
@@ -661,4 +698,22 @@ export function DetailPopup({
       )}
     </section>
   );
+
+  if (isModal) {
+    return (
+      <div
+        className="modal-backdrop detail-modal-backdrop"
+        role="presentation"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget && !drawingModal.open) {
+            void handleCloseWithAutosave();
+          }
+        }}
+      >
+        {workspace}
+      </div>
+    );
+  }
+
+  return workspace;
 }
