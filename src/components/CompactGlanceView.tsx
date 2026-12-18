@@ -2,6 +2,7 @@ import { useState, type RefObject } from "react";
 import { formatNextUpLabel, formatRelativeDue } from "../lib/dates";
 import { getRowTitleAndPreview } from "../lib/timeline";
 import type { Item } from "../lib/types";
+import { WindowControls } from "./WindowControls";
 
 interface CompactGlanceViewProps {
   items: Item[];
@@ -63,11 +64,16 @@ export function CompactGlanceView({
         Skip to notes
       </a>
 
-      <header className="glance-header">
-        <h1 className="glance-brand">Notify Notes</h1>
-        <button type="button" className="btn-quiet" onClick={onOpenMain}>
-          Open main
-        </button>
+      <header className="glance-header" data-tauri-drag-region>
+        <h1 className="glance-brand" data-tauri-drag-region>
+          Notify Notes
+        </h1>
+        <div className="glance-header-actions">
+          <button type="button" className="btn-quiet" onClick={onOpenMain}>
+            Open main
+          </button>
+          <WindowControls showMaximize={false} />
+        </div>
       </header>
 
       {nextUpItem && nextUpInfo && nextUpDisplay ? (

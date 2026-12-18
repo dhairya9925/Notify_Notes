@@ -10,6 +10,7 @@ import { QuickCaptureModal } from "./components/QuickCaptureModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { ShortcutsModal } from "./components/ShortcutsModal";
 import { VirtualizedTaskList } from "./components/VirtualizedTaskList";
+import { WindowControls } from "./components/WindowControls";
 import { api } from "./lib/api";
 import {
   formatLateness,
@@ -587,7 +588,9 @@ export function App() {
           </a>
 
           <aside className="timeline-sidebar" aria-label="Navigation and calendar">
-            <h1 className="timeline-brand">Notify Notes</h1>
+            <h1 className="timeline-brand" data-tauri-drag-region>
+              Notify Notes
+            </h1>
 
             <div>
               <label htmlFor="global-search-input" className="sr-only">
@@ -774,6 +777,7 @@ export function App() {
           <section id="main-list" className="timeline-list-pane" aria-label="Notes list">
             <form
               className="timeline-capture-wrap"
+              data-tauri-drag-region
               onSubmit={(e) => void handleMainCaptureSubmit(e)}
             >
               <label htmlFor="main-capture-input" className="sr-only">
@@ -792,9 +796,13 @@ export function App() {
               />
             </form>
 
-            <div className="timeline-list-header">
-              <h2 className="timeline-view-title">{headingText}</h2>
-              <span className="timeline-view-count">{countText}</span>
+            <div className="timeline-list-header" data-tauri-drag-region>
+              <h2 className="timeline-view-title" data-tauri-drag-region>
+                {headingText}
+              </h2>
+              <span className="timeline-view-count" data-tauri-drag-region>
+                {countText}
+              </span>
             </div>
 
             {section === "missed" && searchResults === null && !selectedDayKey ? (
@@ -877,6 +885,17 @@ export function App() {
           </section>
 
           <main className="timeline-editor-pane" aria-label="Note workspace">
+            <div className="timeline-editor-topbar" data-tauri-drag-region>
+              <button
+                type="button"
+                className="btn-quiet"
+                onClick={() => void resizeWindowPreset("compact")}
+              >
+                Compact
+              </button>
+              <WindowControls />
+            </div>
+
             {selectedItem ? (
               <DetailPopup
                 item={selectedItem}

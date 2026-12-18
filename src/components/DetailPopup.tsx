@@ -17,6 +17,7 @@ import type {
   Reminder,
 } from "../lib/types";
 import { MarkdownPreviewPane } from "./MarkdownPreviewPane";
+import { WindowControls } from "./WindowControls";
 
 const LazyCodeMirrorEditor = lazy(() =>
   import("../editor/CodeMirrorMarkdownEditor").then((m) => ({
@@ -274,19 +275,20 @@ export function DetailPopup({
 
   return (
     <section className="timeline-editor-shell" aria-label="Note editor">
+      {isCompactViewport && (
+        <div className="glance-detail-topbar" data-tauri-drag-region>
+          <button
+            type="button"
+            className="btn-quiet"
+            onClick={() => void handleCloseWithAutosave()}
+          >
+            Back
+          </button>
+          <WindowControls showMaximize={false} />
+        </div>
+      )}
       <div className="timeline-editor-scroll">
         <div className="timeline-editor-inner">
-          {isCompactViewport && (
-            <div style={{ marginBottom: "10px" }}>
-              <button
-                type="button"
-                className="btn-quiet"
-                onClick={() => void handleCloseWithAutosave()}
-              >
-                Back
-              </button>
-            </div>
-          )}
 
           <label htmlFor="detail-popup-title" className="sr-only">
             Note title
