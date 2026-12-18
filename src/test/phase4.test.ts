@@ -4,6 +4,8 @@ import {
   parseVscodeKeybindingsBrowser,
 } from "../editor/vscodeKeymap";
 import { renderSafeMarkdown } from "../lib/markdown";
+import { base64ToUtf8, utf8ToBase64 } from "../lib/noteMedia";
+import type { DrawingBlob } from "../lib/types";
 
 describe("Phase 4: keybindings.json importer", () => {
   it("leniently parses JSONC with comments, trailing commas, unmapped workbench cmds, and GNOME conflicts", () => {
@@ -37,6 +39,39 @@ describe("Phase 4: Mermaid Markdown fenced block preservation", () => {
     const html = renderSafeMarkdown(md);
     expect(html).toContain('class="language-mermaid"');
     expect(html).toContain("flowchart TD");
+  });
+
+  it("renders inline notify-blob drawings and images between paragraphs safely", () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello ✓</text></svg>';
+    const svgB64 = utf8ToBase64(svg);
+    expect(base64ToUtf8(svgB64)).toBe(svg);
+
+    const blobs: Record<string, DrawingBlob> = {
+      "draw-1": {
+        blob_id: "draw-1",
+        item_id: "item-1",
+        mime_type: "image/svg+xml",
+        data_b64: svgB64,
+        byte_size: svg.length,
+      },
+      "img-2": {
+        blob_id: "img-2",
+        item_id: "item-1",
+        mime_type: "image/png",
+        data_b64: "AAAA",
+        byte_size: 3,
+      },
+    };
+
+    const md =
+      'Before\n\n![Sketch](notify-blob://draw-1)\n\nMiddle\n\n![Photo](notify-blob://img-2)\n\n<img src="javascript:alert(1)" onerror="alert(2)">\n\nAfter';
+    const html = renderSafeMarkdown(md, blobs);
+    expect(html).toContain(`src="data:image/svg+xml;base64,${svgB64}"`);
+    expect(html).toContain('title="drawing:draw-1"');
+    expect(html).toContain('src="data:image/png;base64,AAAA"');
+    expect(html).toContain('title="image:img-2"');
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("onerror");
   });
 });
 

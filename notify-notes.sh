@@ -229,14 +229,18 @@ cmd_build() {
   cargo build --release --offline --manifest-path "$ROOT_DIR/src-tauri/Cargo.toml"
 
   mkdir -p "$BIN_DIR"
-  cp "$ROOT_DIR/target/release/notify-notes-daemon" "$BIN_DIR/"
-  cp "$ROOT_DIR/target/release/notesapp" "$BIN_DIR/"
-  cp "$ROOT_DIR/src-tauri/target/release/notify-notes-ui" "$BIN_DIR/"
+  install -m 755 "$ROOT_DIR/target/release/notify-notes-daemon" "$BIN_DIR/notify-notes-daemon"
+  install -m 755 "$ROOT_DIR/target/release/notesapp" "$BIN_DIR/notesapp"
+  install -m 755 "$ROOT_DIR/src-tauri/target/release/notify-notes-ui" "$BIN_DIR/notify-notes-ui"
 
-  mkdir -p "$HOME/.local/bin"
-  ln -sf "$BIN_DIR/notify-notes-daemon" "$HOME/.local/bin/notify-notes-daemon"
-  ln -sf "$BIN_DIR/notesapp" "$HOME/.local/bin/notesapp"
-  ln -sf "$BIN_DIR/notify-notes-ui" "$HOME/.local/bin/notify-notes-ui"
+  if [[ "$(readlink -f "$HOME/.local/bin/notify-notes-daemon" 2>/dev/null || true)" != "$BIN_DIR/notify-notes-daemon" \
+     || "$(readlink -f "$HOME/.local/bin/notesapp" 2>/dev/null || true)" != "$BIN_DIR/notesapp" \
+     || "$(readlink -f "$HOME/.local/bin/notify-notes-ui" 2>/dev/null || true)" != "$BIN_DIR/notify-notes-ui" ]]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$BIN_DIR/notify-notes-daemon" "$HOME/.local/bin/notify-notes-daemon"
+    ln -sf "$BIN_DIR/notesapp" "$HOME/.local/bin/notesapp"
+    ln -sf "$BIN_DIR/notify-notes-ui" "$HOME/.local/bin/notify-notes-ui"
+  fi
 
   echo ""
   echo "Build complete!"

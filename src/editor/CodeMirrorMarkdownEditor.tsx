@@ -11,6 +11,7 @@ import { vscodeEditorExtension } from "./vscodeKeymap";
 
 export interface CodeMirrorEditorHandle {
   insertAtCursor: (text: string) => void;
+  insertBlockAtCursor: (block: string) => void;
 }
 
 interface CodeMirrorMarkdownEditorProps {
@@ -18,19 +19,22 @@ interface CodeMirrorMarkdownEditorProps {
   onChange: (nextValue: string) => void;
   ariaLabel: string;
   customKeybindings?: MappedKeybinding[];
+  onImageFiles?: (files: File[]) => void;
 }
 
 export const CodeMirrorMarkdownEditor = forwardRef<
   CodeMirrorEditorHandle,
   CodeMirrorMarkdownEditorProps
 >(function CodeMirrorMarkdownEditor(
-  { value, onChange, ariaLabel, customKeybindings = [] },
+  { value, onChange, ariaLabel, customKeybindings = [], onImageFiles },
   ref
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onImageFilesRef = useRef(onImageFiles);
+  onImageFilesRef.current = onImageFiles;
 
   useImperativeHandle(
     ref,
@@ -42,6 +46,29 @@ export const CodeMirrorMarkdownEditor = forwardRef<
         const prefix =
           from > 0 && !/\s/.test(view.state.sliceDoc(from - 1, from)) ? " " : "";
         const insertStr = `${prefix}${text}`;
+        view.dispatch({
+          changes: { from, to, insert: insertStr },
+          selection: { anchor: from + insertStr.length },
+        });
+        view.focus();
+      },
+      insertBlockAtCursor(block: string) {
+        const view = viewRef.current;
+        if (!view || !block) return;
+        const { from, to } = view.state.selection.main;
+        const before2 = view.state.sliceDoc(Math.max(0, from - 2), from);
+        const after2 = view.state.sliceDoc(to, Math.min(view.state.doc.length, to + 2));
+        const prefix =
+          from === 0 ? "" : before2.endsWith("\n\n") ? "" : before2.endsWith("\n") ? "\n" : "\n\n";
+        const suffix =
+          to === view.state.doc.length
+            ? "\n"
+            : after2.startsWith("\n\n")
+              ? ""
+              : after2.startsWith("\n")
+                ? "\n"
+                : "\n\n";
+        const insertStr = `${prefix}${block}${suffix}`;
         view.dispatch({
           changes: { from, to, insert: insertStr },
           selection: { anchor: from + insertStr.length },
@@ -102,6 +129,32 @@ export const CodeMirrorMarkdownEditor = forwardRef<
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
           }
+        }),
+        EditorView.domEventHandlers({
+          paste(event) {
+            const items = Array.from(event.clipboardData?.items ?? []);
+            const imgs = items
+              .filter((item) => item.type.startsWith("image/"))
+              .map((item) => item.getAsFile())
+              .filter((f): f is File => f !== null);
+            if (imgs.length > 0 && onImageFilesRef.current) {
+              event.preventDefault();
+              onImageFilesRef.current(imgs);
+              return true;
+            }
+            return false;
+          },
+          drop(event) {
+            const files = Array.from(event.dataTransfer?.files ?? []).filter((f) =>
+              f.type.startsWith("image/")
+            );
+            if (files.length > 0 && onImageFilesRef.current) {
+              event.preventDefault();
+              onImageFilesRef.current(files);
+              return true;
+            }
+            return false;
+          },
         }),
         theme,
       ],

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import {
   BellPlus,
   Check,
+  ImagePlus,
   Maximize2,
   Minimize2,
   PenTool,
@@ -12,8 +13,10 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { formatShortDateTime, toLocalDatetimeInputValue } from "../lib/dates";
+import { blobsToMap, NOTIFY_BLOB_SCHEME, saveImageFileBlob } from "../lib/noteMedia";
 import type { CodeMirrorEditorHandle } from "../editor/CodeMirrorMarkdownEditor";
 import type {
+  DrawingBlob,
   Item,
   ItemStatus,
   MappedKeybinding,
@@ -55,7 +58,7 @@ interface DetailPopupProps {
   onSoftDelete: (item: Item) => void;
 }
 
-type EditorTab = "edit" | "split" | "preview" | "whiteboard";
+type EditorTab = "edit" | "split" | "preview";
 
 export function DetailPopup({
   item,
@@ -79,6 +82,11 @@ export function DetailPopup({
 
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [events, setEvents] = useState<ReminderEvent[]>([]);
+  const [blobsById, setBlobsById] = useState<Record<string, DrawingBlob>>({});
+  const [drawingModal, setDrawingModal] = useState<{
+    open: boolean;
+    drawingId: string | null;
+  }>({ open: false, drawingId: null });
   const [newRemTime, setNewRemTime] = useState("");
   const [newRemRule, setNewRemRule] = useState("");
   const [newRemMode, setNewRemMode] = useState<RecurrenceMode>("fixed_schedule");
@@ -86,17 +94,20 @@ export function DetailPopup({
 
   const dirtyRef = useRef(false);
   const editorRef = useRef<CodeMirrorEditorHandle | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const latestDraftRef = useRef({ title, contentMd });
   latestDraftRef.current = { title, contentMd };
 
   const loadSideData = useCallback(async (itemId: string) => {
     try {
-      const [rems, evts] = await Promise.all([
+      const [rems, evts, blobs] = await Promise.all([
         api.listItemReminders(itemId),
         api.listItemEvents(itemId),
+        api.listDrawingBlobs(itemId),
       ]);
       setReminders(rems);
       setEvents(evts);
+      setBlobsById(blobsToMap(blobs));
     } catch {
       // ignore transient load failures
     }
@@ -112,9 +123,49 @@ export function DetailPopup({
     setIsPinned(item.is_pinned);
     setSaveState("saved");
     setSaveError(null);
+    setDrawingModal({ open: false, drawingId: null });
     dirtyRef.current = false;
     void loadSideData(item.id);
   }, [item, loadSideData]);
+
+  const insertMarkdownBlock = useCallback((block: string) => {
+    if (editorRef.current) {
+      editorRef.current.insertBlockAtCursor(block);
+    } else {
+      dirtyRef.current = true;
+      setSaveState("idle");
+      setContentMd((prev) => (prev ? `${prev.trimEnd()}\n\n${block}\n` : `${block}\n`));
+    }
+  }, []);
+
+  const handleInsertImageFiles = useCallback(
+    async (files: File[]) => {
+      for (const file of files) {
+        try {
+          setSaveState("saving");
+          const { blob, markdownSnippet } = await saveImageFileBlob(item.id, file);
+          setBlobsById((prev) => ({ ...prev, [blob.blob_id]: blob }));
+          insertMarkdownBlock(markdownSnippet);
+          setSaveState("idle");
+        } catch (err) {
+          setSaveState("error");
+          setSaveError(err instanceof Error ? err.message : String(err));
+        }
+      }
+    },
+    [insertMarkdownBlock, item.id]
+  );
+
+  const handleRemoveMedia = useCallback((blobId: string) => {
+    const escaped = blobId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const linePattern = new RegExp(
+      `\\n?!\\[[^\\]]*\\]\\(notify-blob://${escaped}\\)\\n?`,
+      "g"
+    );
+    dirtyRef.current = true;
+    setSaveState("idle");
+    setContentMd((prev) => prev.replace(linePattern, "\n").replace(/\n{3,}/g, "\n\n"));
+  }, []);
 
   const flushContentAutosave = useCallback(async () => {
     if (!dirtyRef.current) return;
@@ -147,17 +198,17 @@ export function DetailPopup({
     onClose();
   }, [flushContentAutosave, onClose]);
 
-  // Esc closes popup (after autosave); Alt+Tab does NOT close it.
+  // Esc closes popup (after autosave) unless drawing modal is open; Alt+Tab does NOT close it.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !drawingModal.open) {
         e.preventDefault();
         void handleCloseWithAutosave();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleCloseWithAutosave]);
+  }, [drawingModal.open, handleCloseWithAutosave]);
 
   const handleMetaUpdate = async (patch: {
     status?: ItemStatus;
@@ -305,32 +356,79 @@ export function DetailPopup({
         <div className="detail-body">
           <div className="detail-editor-pane">
             <div className="detail-editor-toolbar">
-              <div style={{ display: "flex", gap: "4px" }} role="tablist" aria-label="Editor view">
-                {(["edit", "split", "preview", "whiteboard"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === mode}
-                    className={`btn ${tab === mode ? "btn-primary" : ""}`}
-                    style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
-                    onClick={() => setTab(mode)}
-                  >
-                    {mode === "whiteboard" && <PenTool size={12} aria-hidden="true" />}
-                    <span>
-                      {mode === "edit"
-                        ? "Write"
-                        : mode === "split"
-                          ? "Split"
-                          : mode === "preview"
-                            ? "Preview"
-                            : "Whiteboard"}
-                    </span>
-                  </button>
-                ))}
+              <div style={{ display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "4px" }} role="tablist" aria-label="Editor view">
+                  {(["edit", "split", "preview"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === mode}
+                      className={`btn ${tab === mode ? "btn-primary" : ""}`}
+                      style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
+                      onClick={() => setTab(mode)}
+                    >
+                      <span>
+                        {mode === "edit"
+                          ? "Write"
+                          : mode === "split"
+                            ? "Split"
+                            : "Preview"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: "1px",
+                    height: "18px",
+                    backgroundColor: "var(--color-border)",
+                    margin: "0 4px",
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
+                  title="Draw a sketch and insert it at the cursor inside your note"
+                  onClick={() => setDrawingModal({ open: true, drawingId: null })}
+                >
+                  <PenTool size={12} aria-hidden="true" />
+                  <span>Draw</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ minHeight: "28px", padding: "3px 10px", fontSize: "12px" }}
+                  title="Add an image into your note (or paste/drop directly in the editor)"
+                  onClick={() => imageInputRef.current?.click()}
+                >
+                  <ImagePlus size={12} aria-hidden="true" />
+                  <span>Image</span>
+                </button>
+
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  aria-label="Choose image files to insert into note"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    if (files.length > 0) {
+                      void handleInsertImageFiles(files);
+                    }
+                    e.target.value = "";
+                  }}
+                />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                {voiceConfig.enabled && tab !== "preview" && tab !== "whiteboard" && (
+                {voiceConfig.enabled && tab !== "preview" && (
                   <Suspense fallback={null}>
                     <LazyVoiceDictationButton
                       mode={voiceConfig.mode}
@@ -347,65 +445,85 @@ export function DetailPopup({
                   </Suspense>
                 )}
                 <span style={{ fontSize: "12px", color: "var(--color-fg-muted)" }}>
-                  VS Code shortcuts + Mermaid · Esc closes
+                  Paste or drop images · Esc closes
                 </span>
               </div>
             </div>
 
-            {tab === "whiteboard" ? (
-              <div style={{ flex: 1, minHeight: 0 }}>
-                <Suspense
-                  fallback={
-                    <div style={{ padding: "16px", color: "var(--color-fg-muted)" }}>
-                      Loading Excalidraw whiteboard…
-                    </div>
-                  }
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: "grid",
+                gridTemplateColumns: tab === "split" ? "1fr 1fr" : "1fr",
+              }}
+            >
+              {tab !== "preview" && (
+                <div
+                  style={{
+                    minHeight: 0,
+                    display: "flex",
+                    borderRight:
+                      tab === "split" ? "1px solid var(--color-border)" : "none",
+                  }}
                 >
-                  <LazyExcalidrawWhiteboard itemId={item.id} itemTitle={title} />
-                </Suspense>
-              </div>
-            ) : (
-              <div
-                style={{
-                  flex: 1,
-                  minHeight: 0,
-                  display: "grid",
-                  gridTemplateColumns: tab === "split" ? "1fr 1fr" : "1fr",
-                }}
-              >
-                {tab !== "preview" && (
-                  <div
-                    style={{
-                      minHeight: 0,
-                      display: "flex",
-                      borderRight:
-                        tab === "split" ? "1px solid var(--color-border)" : "none",
-                    }}
+                  <Suspense
+                    fallback={
+                      <div style={{ padding: "16px", color: "var(--color-fg-muted)" }}>
+                        Loading editor…
+                      </div>
+                    }
                   >
-                    <Suspense
-                      fallback={
-                        <div style={{ padding: "16px", color: "var(--color-fg-muted)" }}>
-                          Loading editor…
-                        </div>
-                      }
-                    >
-                      <LazyCodeMirrorEditor
-                        ref={editorRef}
-                        value={contentMd}
-                        ariaLabel="Markdown note editor"
-                        customKeybindings={importedKeybindings}
-                        onChange={(next) => {
-                          dirtyRef.current = true;
-                          setSaveState("idle");
-                          setContentMd(next);
-                        }}
-                      />
-                    </Suspense>
-                  </div>
-                )}
+                    <LazyCodeMirrorEditor
+                      ref={editorRef}
+                      value={contentMd}
+                      ariaLabel="Markdown note editor"
+                      customKeybindings={importedKeybindings}
+                      onImageFiles={(files) => void handleInsertImageFiles(files)}
+                      onChange={(next) => {
+                        dirtyRef.current = true;
+                        setSaveState("idle");
+                        setContentMd(next);
+                      }}
+                    />
+                  </Suspense>
+                </div>
+              )}
 
-                {tab !== "edit" && <MarkdownPreviewPane markdown={contentMd} />}
-              </div>
+              {tab !== "edit" && (
+                <MarkdownPreviewPane
+                  markdown={contentMd}
+                  blobsById={blobsById}
+                  onEditDrawing={(drawingId) => setDrawingModal({ open: true, drawingId })}
+                  onRemoveMedia={handleRemoveMedia}
+                />
+              )}
+            </div>
+
+            {drawingModal.open && (
+              <Suspense
+                fallback={
+                  <div className="modal-backdrop" style={{ zIndex: 70 }}>
+                    <div className="modal-card" style={{ padding: "20px" }}>
+                      Loading drawing canvas…
+                    </div>
+                  </div>
+                }
+              >
+                <LazyExcalidrawWhiteboard
+                  itemId={item.id}
+                  itemTitle={title}
+                  drawingId={drawingModal.drawingId}
+                  onSaved={(savedId, updatedBlobs) => {
+                    setBlobsById(blobsToMap(updatedBlobs));
+                    if (!drawingModal.drawingId) {
+                      insertMarkdownBlock(`![Drawing](${NOTIFY_BLOB_SCHEME}${savedId})`);
+                    }
+                    setDrawingModal({ open: false, drawingId: null });
+                  }}
+                  onClose={() => setDrawingModal({ open: false, drawingId: null })}
+                />
+              </Suspense>
             )}
           </div>
 

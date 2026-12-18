@@ -524,6 +524,64 @@ textarea:focus-visible,
   overflow-x: auto;
 }
 
+.markdown-preview img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.note-media-figure {
+  position: relative;
+  margin: var(--space-md) 0;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.note-media-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.note-media-figure:hover .note-media-actions,
+.note-media-figure:focus-within .note-media-actions {
+  opacity: 1;
+}
+
+.note-media-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 11px;
+  box-shadow: var(--shadow-sm);
+}
+
+.note-media-missing {
+  display: inline-block;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+
+.drawing-modal-card {
+  width: min(94vw, 980px);
+  height: min(86vh, 740px);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: popup-enter 140ms ease-out;
+}
+
 /* Modal dialogs (Quick Capture, Palette, Settings, Shortcuts) */
 .modal-backdrop {
   position: fixed;
