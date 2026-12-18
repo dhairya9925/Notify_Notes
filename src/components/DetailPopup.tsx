@@ -281,7 +281,6 @@ export function DetailPopup({
               <button
                 type="button"
                 className="btn-quiet"
-                style={{ paddingLeft: 0 }}
                 onClick={() => void handleCloseWithAutosave()}
               >
                 Back
@@ -368,7 +367,7 @@ export function DetailPopup({
           </div>
 
           <div className="timeline-tools-row">
-            <div role="tablist" aria-label="Editor view" style={{ display: "flex", gap: "2px" }}>
+            <div role="tablist" aria-label="Editor view" style={{ display: "flex", gap: "6px" }}>
               <button
                 type="button"
                 role="tab"

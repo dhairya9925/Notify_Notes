@@ -111,8 +111,8 @@ export function App() {
   }, []);
 
   const resizeWindowPreset = useCallback(async (preset: "compact" | "full") => {
-    const width = preset === "compact" ? 340 : 1080;
-    const height = preset === "compact" ? 540 : 720;
+    const width = preset === "compact" ? 350 : 1080;
+    const height = preset === "compact" ? 560 : 720;
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
       try {
         await getCurrentWindow().setSize(new LogicalSize(width, height));
@@ -532,29 +532,37 @@ export function App() {
     !activeTag;
 
   return (
-    <>
+    <div className="liquid-stage">
+      <div className="liquid-backdrop" aria-hidden="true">
+        <div className="liquid-orb liquid-orb-indigo" />
+        <div className="liquid-orb liquid-orb-teal" />
+        <div className="liquid-orb liquid-orb-plum" />
+      </div>
+
       {isCompactViewport ? (
         selectedItem ? (
-          <DetailPopup
-            item={selectedItem}
-            now={now}
-            defaultTimezone={settings.default_timezone}
-            importedKeybindings={importedKeybindings}
-            isCompactViewport
-            isTrashView={section === "trash" && searchResults === null}
-            voiceConfig={{
-              enabled: settings.voice_enabled,
-              mode: settings.voice_mode,
-              shortcut: settings.voice_shortcut,
-            }}
-            onItemSaved={(updated) => {
-              setSelectedItem(updated);
-              void refreshAll();
-            }}
-            onClose={() => setSelectedItem(null)}
-            onToggleDone={(it) => void handleToggleDone(it)}
-            onSoftDelete={(it) => void handleDeleteOrRestore(it)}
-          />
+          <div className="glance-shell">
+            <DetailPopup
+              item={selectedItem}
+              now={now}
+              defaultTimezone={settings.default_timezone}
+              importedKeybindings={importedKeybindings}
+              isCompactViewport
+              isTrashView={section === "trash" && searchResults === null}
+              voiceConfig={{
+                enabled: settings.voice_enabled,
+                mode: settings.voice_mode,
+                shortcut: settings.voice_shortcut,
+              }}
+              onItemSaved={(updated) => {
+                setSelectedItem(updated);
+                void refreshAll();
+              }}
+              onClose={() => setSelectedItem(null)}
+              onToggleDone={(it) => void handleToggleDone(it)}
+              onSoftDelete={(it) => void handleDeleteOrRestore(it)}
+            />
+          </div>
         ) : (
           <CompactGlanceView
             items={compactListItems}
@@ -974,6 +982,6 @@ export function App() {
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

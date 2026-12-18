@@ -82,6 +82,9 @@ export function CompactGlanceView({
             {nextUpInfo.label}
           </span>
           <span className="glance-nextup-title">{nextUpDisplay.title}</span>
+          {nextUpDisplay.preview && (
+            <span className="glance-nextup-preview">{nextUpDisplay.preview}</span>
+          )}
         </button>
       ) : (
         <div className="glance-nextup">
@@ -162,11 +165,16 @@ export function CompactGlanceView({
                   data-selected={selectedId === item.id}
                   onClick={() => onSelectItem(item)}
                 >
-                  <span
-                    className="glance-row-title"
-                    data-untitled={display.isUntitled}
-                  >
-                    {display.title}
+                  <span className="glance-row-copy">
+                    <span
+                      className="glance-row-title"
+                      data-untitled={display.isUntitled}
+                    >
+                      {display.title}
+                    </span>
+                    {display.preview && (
+                      <span className="glance-row-preview">{display.preview}</span>
+                    )}
                   </span>
                   {due.label && (
                     <span

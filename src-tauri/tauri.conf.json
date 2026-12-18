@@ -14,10 +14,10 @@
       {
         "label": "main",
         "title": "Notify Notes",
-        "width": 340,
-        "height": 540,
-        "minWidth": 300,
-        "minHeight": 360,
+        "width": 350,
+        "height": 560,
+        "minWidth": 310,
+        "minHeight": 380,
         "resizable": true,
         "decorations": true
       }

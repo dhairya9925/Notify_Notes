@@ -1,96 +1,46 @@
-/* Timeline Design Tokens — Notify Notes (Dark default, system Light support) */
+/* Dark Liquid Glass Tokens — Notify Notes */
 :root {
   color-scheme: dark;
 
   --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --bg: #121317;
-  --sidebar: #0e0f12;
-  --surface: #1a1c21;
-  --hover: #17191e;
-  --line: #25282e;
-  --text: #ececee;
-  --muted: #9a9da5;
-  --dim: #62656d;
-  --accent: #8aa4ff;
-  --accent-soft: #1e2540;
-  --on-accent: #121317;
-  --overdue: #e58c7a;
-  --overdue-soft: rgba(229, 140, 122, 0.12);
-  --scrim: rgba(8, 9, 12, 0.6);
+  --backdrop: #07090e;
+  --text: #f2f4f8;
+  --muted: rgba(232, 238, 255, 0.64);
+  --dim: rgba(232, 238, 255, 0.38);
+  --accent: #a9bcff;
+  --overdue: #ff9f8c;
+  --text-on-accent: #0b0e16;
 
-  --radius-window: 12px;
-  --radius-control: 6px;
+  --glass-1: rgba(255, 255, 255, 0.06);
+  --glass-2: rgba(255, 255, 255, 0.12);
+  --edge: rgba(255, 255, 255, 0.14);
+  --highlight: rgba(255, 255, 255, 0.22);
+  --line: rgba(255, 255, 255, 0.09);
 
   /* Compatibility aliases for shared editor/modal pieces */
   --font-ui: var(--font-sans);
   --font-prose: var(--font-sans);
   --font-mono: var(--font-sans);
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-subtle: var(--surface);
-  --color-surface-hover: var(--hover);
+  --color-bg: var(--backdrop);
+  --color-surface: #141720;
+  --color-surface-subtle: var(--glass-1);
+  --color-surface-hover: var(--glass-2);
   --color-fg: var(--text);
   --color-fg-muted: var(--muted);
-  --color-border: var(--line);
+  --color-border: var(--edge);
   --color-primary: var(--accent);
   --color-primary-hover: var(--accent);
-  --color-on-primary: var(--on-accent);
-  --color-primary-soft: var(--accent-soft);
+  --color-on-primary: var(--text-on-accent);
+  --color-primary-soft: rgba(169, 188, 255, 0.14);
   --color-danger: var(--overdue);
-  --color-danger-soft: var(--overdue-soft);
-  --color-on-danger: #121317;
+  --color-danger-soft: rgba(255, 159, 140, 0.14);
+  --color-on-danger: var(--text-on-accent);
   --color-warning: var(--overdue);
-  --color-warning-soft: var(--overdue-soft);
+  --color-warning-soft: rgba(255, 159, 140, 0.14);
   --color-ring: var(--accent);
-  --color-scrim: var(--scrim);
-  --color-editor-active-line: rgba(255, 255, 255, 0.025);
-  --color-editor-selection: rgba(138, 164, 255, 0.28);
-  --color-editor-selection-unfocused: rgba(138, 164, 255, 0.16);
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --bg: #f8f8f6;
-    --sidebar: #efefec;
-    --surface: #ffffff;
-    --hover: #f2f2ef;
-    --line: #e3e3df;
-    --text: #18191c;
-    --muted: #62656b;
-    --dim: #9a9da3;
-    --accent: #3552d8;
-    --accent-soft: #e6eafc;
-    --on-accent: #ffffff;
-    --overdue: #c2492f;
-    --overdue-soft: rgba(194, 73, 47, 0.1);
-    --scrim: rgba(24, 25, 28, 0.32);
-    --color-editor-active-line: rgba(24, 25, 28, 0.03);
-    --color-editor-selection: rgba(53, 82, 216, 0.2);
-    --color-editor-selection-unfocused: rgba(53, 82, 216, 0.11);
-    --color-on-danger: #ffffff;
-  }
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f8f8f6;
-  --sidebar: #efefec;
-  --surface: #ffffff;
-  --hover: #f2f2ef;
-  --line: #e3e3df;
-  --text: #18191c;
-  --muted: #62656b;
-  --dim: #9a9da3;
-  --accent: #3552d8;
-  --accent-soft: #e6eafc;
-  --on-accent: #ffffff;
-  --overdue: #c2492f;
-  --overdue-soft: rgba(194, 73, 47, 0.1);
-  --scrim: rgba(24, 25, 28, 0.32);
-  --color-editor-active-line: rgba(24, 25, 28, 0.03);
-  --color-editor-selection: rgba(53, 82, 216, 0.2);
-  --color-editor-selection-unfocused: rgba(53, 82, 216, 0.11);
-  --color-on-danger: #ffffff;
+  --color-scrim: rgba(4, 6, 11, 0.65);
+  --color-editor-active-line: rgba(255, 255, 255, 0.03);
+  --color-editor-selection: rgba(169, 188, 255, 0.28);
+  --color-editor-selection-unfocused: rgba(169, 188, 255, 0.15);
 }
