@@ -704,9 +704,6 @@ export function App() {
                   ["today", "Today", sectionCounts.today],
                   ["upcoming", "Upcoming", sectionCounts.upcoming],
                   ["someday", "Someday", sectionCounts.someday],
-                  ["done", "Done", sectionCounts.done],
-                  ["missed", "Missed", missed.length],
-                  ["trash", "Trash", trashItems.length],
                 ] as const
               ).map(([key, label, count]) => (
                 <button
@@ -729,15 +726,52 @@ export function App() {
                   }}
                 >
                   <span>{label}</span>
-                  <span
-                    className={`timeline-nav-count ${
-                      key === "missed" && count > 0 ? "is-overdue" : ""
-                    }`}
-                  >
-                    {count}
-                  </span>
+                  <span className="timeline-nav-count">{count}</span>
                 </button>
               ))}
+
+              <div className="sidebar-utility-row" role="group" aria-label="Status views">
+                {(
+                  [
+                    ["done", "Done", sectionCounts.done],
+                    ["missed", "Missed", missed.length],
+                    ["trash", "Trash", trashItems.length],
+                  ] as const
+                ).map(([key, label, count]) => {
+                  const isActive =
+                    section === key &&
+                    !selectedDayKey &&
+                    !activeTag &&
+                    searchResults === null;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`sidebar-utility-btn ${
+                        key === "missed" && count > 0 ? "has-overdue" : ""
+                      }`}
+                      aria-label={`${label} (${count})`}
+                      data-tooltip={`${label} (${count})`}
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => {
+                        setSearchQuery("");
+                        setSelectedDayKey(null);
+                        setActiveTag(null);
+                        setSection(key);
+                      }}
+                    >
+                      <span className={`nav-glyph nav-glyph-${key}`} aria-hidden="true" />
+                      <span
+                        className={`timeline-nav-count ${
+                          key === "missed" && count > 0 ? "is-overdue" : ""
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </nav>
 
             {allTags.length > 0 && (

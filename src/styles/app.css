@@ -313,12 +313,17 @@ textarea:focus-visible,
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  padding: 18px 14px 14px;
-  gap: 14px;
+  padding: 16px 14px 14px;
+  gap: 10px;
   min-width: 0;
   min-height: 0;
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
+}
+
+.timeline-sidebar > * {
+  flex-shrink: 0;
 }
 
 .timeline-brand {
@@ -454,7 +459,162 @@ textarea:focus-visible,
   font-weight: 500;
 }
 
+/* Compact Single-Row Done / Missed / Trash Icon Controls */
+.sidebar-utility-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-utility-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.sidebar-utility-btn:hover {
+  background: var(--glass-1);
+  color: var(--text);
+}
+
+.sidebar-utility-btn[aria-current="page"] {
+  background: var(--glass-2);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    inset 0 0 1px 1px rgba(255, 255, 255, 0.09);
+}
+
+.sidebar-utility-btn.has-overdue {
+  color: var(--overdue);
+}
+
+.sidebar-utility-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(20, 24, 34, 0.96);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 35;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7);
+  transition: opacity 100ms ease;
+}
+
+.sidebar-utility-btn:first-child::after {
+  left: 0;
+  transform: none;
+}
+
+.sidebar-utility-btn:last-child::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.sidebar-utility-btn:hover::after,
+.sidebar-utility-btn:focus-visible::after {
+  opacity: 1;
+}
+
+/* CSS-drawn glyphs for Done, Missed, Trash */
+.nav-glyph {
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.nav-glyph-done::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: rotate(42deg);
+}
+
+.nav-glyph-missed {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.nav-glyph-missed::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 2.5px;
+  width: 1.5px;
+  height: 4.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.nav-glyph-missed::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 1.7px;
+  height: 1.7px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.nav-glyph-trash::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 1px;
+  right: 1px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 -2px 0 -0.5px currentColor;
+}
+
+.nav-glyph-trash::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 2.5px;
+  right: 2.5px;
+  bottom: 1px;
+  border: 1.5px solid currentColor;
+  border-top: none;
+  border-radius: 0 0 2px 2px;
+}
+
 .timeline-sidebar-tags {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -464,6 +624,7 @@ textarea:focus-visible,
 
 .sidebar-tags-toggle {
   color: var(--muted);
+  flex-shrink: 0;
 }
 
 .sidebar-tags-meta {
@@ -487,10 +648,15 @@ textarea:focus-visible,
 }
 
 .timeline-tags-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding-left: 6px;
+  padding-right: 2px;
 }
 
 .sidebar-popover-menu {
@@ -498,7 +664,8 @@ textarea:focus-visible,
   bottom: calc(100% + 6px);
   left: 0;
   z-index: 40;
-  width: 196px;
+  width: 100%;
+  min-width: 170px;
   padding: 6px;
   border-radius: 16px;
   border: 1px solid var(--edge);
