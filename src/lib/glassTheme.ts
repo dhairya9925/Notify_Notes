@@ -129,7 +129,8 @@ export interface ComputedGlassVars {
   "--card-hover-bottom": string;
   "--card-selected-top": string;
   "--card-selected-bottom": string;
-  "--card-drawer-bg": string;
+  "--card-drawer-top": string;
+  "--card-drawer-bottom": string;
 }
 
 export function computeGlassCssVars(
@@ -166,6 +167,7 @@ export function computeGlassCssVars(
 
   const hoverBase = mixHex(backdrop, orb1, 0.14 + 0.24 * t);
   const selectedBase = mixHex(backdrop, orb1, 0.18 + 0.34 * t);
+  const drawerBase = mixHex(hoverBase, "#000000", 0.18);
 
   return {
     "--backdrop": backdrop,
@@ -185,7 +187,8 @@ export function computeGlassCssVars(
     "--card-hover-bottom": hexToRgba(mixHex(hoverBase, "#ffffff", 0.08), 0.88),
     "--card-selected-top": hexToRgba(mixHex(selectedBase, "#ffffff", 0.2), 0.94),
     "--card-selected-bottom": hexToRgba(mixHex(selectedBase, "#ffffff", 0.11), 0.92),
-    "--card-drawer-bg": hexToRgba(mixHex(backdrop, "#000000", 0.42), 0.72),
+    "--card-drawer-top": hexToRgba(mixHex(drawerBase, "#ffffff", 0.08), 0.62),
+    "--card-drawer-bottom": hexToRgba(mixHex(drawerBase, "#000000", 0.15), 0.68),
   };
 }
 

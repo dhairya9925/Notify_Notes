@@ -34,7 +34,8 @@
   --card-hover-bottom: rgba(31, 39, 60, 0.88);
   --card-selected-top: rgba(66, 76, 102, 0.94);
   --card-selected-bottom: rgba(45, 55, 81, 0.92);
-  --card-drawer-bg: rgba(4, 5, 8, 0.72);
+  --card-drawer-top: rgba(30, 35, 50, 0.62);
+  --card-drawer-bottom: rgba(10, 14, 28, 0.68);
 
   /* Compatibility aliases for shared editor/modal pieces */
   --font-ui: var(--font-sans);
