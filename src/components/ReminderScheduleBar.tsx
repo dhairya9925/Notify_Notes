@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   describeRecurrenceRule,
   formatHeroReminderHeading,
   formatRelativeDue,
+  formatTime24,
   formatTimeOnly,
+  parseCustomTimeInput,
   toLocalDayKey,
 } from "../lib/dates";
 import {
@@ -86,6 +88,10 @@ export function ReminderScheduleBar({
   onApply,
 }: ReminderScheduleBarProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [timeDraft, setTimeDraft] = useState("");
+  const [timeFocused, setTimeFocused] = useState(false);
+  const [timeError, setTimeError] = useState<string | null>(null);
+  const cancelTimeEditRef = useRef(false);
 
   const scheduledDate = useMemo(() => {
     if (!currentReminderIso) return null;
@@ -102,6 +108,12 @@ export function ReminderScheduleBar({
     if (scheduledDate) {
       setViewMonth(new Date(scheduledDate.getFullYear(), scheduledDate.getMonth(), 1));
     }
+    if (!timeFocused) {
+      setTimeDraft(scheduledDate ? formatTimeOnly(scheduledDate) : "");
+      setTimeError(null);
+    }
+    // Only resync when the underlying scheduled time changes, not on blur
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduledDate]);
 
   const rrule = activeReminder?.rrule ?? "";
@@ -195,6 +207,30 @@ export function ReminderScheduleBar({
       next.setDate(next.getDate() + 1);
     }
     await onApply(next, rrule, recMode);
+  };
+
+  const handleCommitCustomTime = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setTimeError(null);
+      setTimeDraft(scheduledDate ? formatTimeOnly(scheduledDate) : "");
+      return;
+    }
+    const parsed = parseCustomTimeInput(trimmed);
+    if (!parsed) {
+      setTimeError("Enter a time like 14:53 or 2:53 PM");
+      return;
+    }
+    setTimeError(null);
+    if (
+      scheduledDate &&
+      scheduledDate.getHours() === parsed.hour24 &&
+      scheduledDate.getMinutes() === parsed.minute
+    ) {
+      setTimeDraft(formatTimeOnly(scheduledDate));
+      return;
+    }
+    await handlePickQuickTime(parsed.hour24, parsed.minute);
   };
 
   const handleChangeRepeat = async (nextRule: string, nextMode = recMode) => {
@@ -350,9 +386,57 @@ export function ReminderScheduleBar({
               >
                 −
               </button>
-              <span className="cal-time-readout">
-                {scheduledDate ? formatTimeOnly(scheduledDate) : "—"}
-              </span>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const input = e.currentTarget.querySelector("input");
+                  input?.blur();
+                }}
+              >
+                <input
+                  type="text"
+                  className={`cal-time-input ${timeError ? "is-invalid" : ""}`}
+                  inputMode="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={saving}
+                  placeholder="14:53"
+                  aria-label="Custom time (for example 14:53 or 2:53 PM)"
+                  title="Type a time like 14:53 or 2:53 PM and press Enter"
+                  value={timeDraft}
+                  onFocus={(e) => {
+                    cancelTimeEditRef.current = false;
+                    setTimeFocused(true);
+                    setTimeError(null);
+                    const nextVal = scheduledDate ? formatTime24(scheduledDate) : "";
+                    setTimeDraft(nextVal);
+                    const input = e.currentTarget;
+                    window.requestAnimationFrame(() => input.select());
+                  }}
+                  onChange={(e) => {
+                    setTimeDraft(e.target.value);
+                    if (timeError) setTimeError(null);
+                  }}
+                  onBlur={() => {
+                    setTimeFocused(false);
+                    if (cancelTimeEditRef.current) {
+                      cancelTimeEditRef.current = false;
+                      setTimeError(null);
+                      setTimeDraft(scheduledDate ? formatTimeOnly(scheduledDate) : "");
+                      return;
+                    }
+                    void handleCommitCustomTime(timeDraft);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      cancelTimeEditRef.current = true;
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+              </form>
               <button
                 type="button"
                 className="cal-step-btn"
@@ -364,6 +448,12 @@ export function ReminderScheduleBar({
               </button>
             </div>
           </div>
+
+          {timeError && (
+            <div className="cal-time-error" role="alert">
+              {timeError}
+            </div>
+          )}
 
           <div className="cal-quick-times">
             {QUICK_TIMES.map((qt) => {

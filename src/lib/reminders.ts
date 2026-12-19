@@ -1,13 +1,15 @@
 import { api } from "./api";
-import { computePresetReminderDate } from "./dates";
+import { computePresetReminderDate, type ReminderPresetKey } from "./dates";
 import type { Item, RecurrenceMode, Reminder } from "./types";
 
-export type ReminderPresetKey = "1h" | "3h" | "tomorrow_9" | "next_monday";
+export type { ReminderPresetKey };
 
 export const REMINDER_PRESETS: ReadonlyArray<{
   key: ReminderPresetKey;
   label: string;
 }> = [
+  { key: "10m", label: "In 10 min" },
+  { key: "30m", label: "In 30 min" },
   { key: "1h", label: "In 1 hour" },
   { key: "3h", label: "In 3 hours" },
   { key: "tomorrow_9", label: "Tomorrow 9:00" },

@@ -117,12 +117,26 @@ export function formatNextUpLabel(
   return { label: `Next up, ${rel.label}`, isOverdue: false };
 }
 
+export type ReminderPresetKey =
+  | "10m"
+  | "30m"
+  | "1h"
+  | "3h"
+  | "tomorrow_9"
+  | "next_monday";
+
 export function computePresetReminderDate(
-  preset: "1h" | "3h" | "tomorrow_9" | "next_monday",
+  preset: ReminderPresetKey,
   now = new Date()
 ): Date {
   const out = new Date(now);
   switch (preset) {
+    case "10m":
+      out.setMinutes(out.getMinutes() + 10);
+      return out;
+    case "30m":
+      out.setMinutes(out.getMinutes() + 30);
+      return out;
     case "1h":
       out.setMinutes(out.getMinutes() + 60);
       return out;
@@ -169,6 +183,60 @@ export function formatTimeOnly(input: Date | string): string {
   const d = typeof input === "string" ? new Date(input) : input;
   if (Number.isNaN(d.getTime())) return "";
   return timeOnlyFmt.format(d);
+}
+
+export function formatTime24(input: Date | string): string {
+  const d = typeof input === "string" ? new Date(input) : input;
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function parseCustomTimeInput(
+  raw: string
+): { hour24: number; minute: number } | null {
+  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!cleaned) return null;
+
+  // 12-hour or 24-hour with colon (e.g. "14:53", "9:05", "2:53 pm", "12:00am")
+  const colonMatch = cleaned.match(/^(\d{1,2}):(\d{2})(?:\s*(am|pm|a|p))?$/);
+  if (colonMatch) {
+    const rawHour = Number.parseInt(colonMatch[1], 10);
+    const minute = Number.parseInt(colonMatch[2], 10);
+    const meridiem = colonMatch[3];
+    if (minute < 0 || minute > 59) return null;
+
+    if (meridiem) {
+      if (rawHour < 1 || rawHour > 12) return null;
+      const isPm = meridiem.startsWith("p");
+      const hour24 = (rawHour % 12) + (isPm ? 12 : 0);
+      return { hour24, minute };
+    }
+    if (rawHour < 0 || rawHour > 23) return null;
+    return { hour24: rawHour, minute };
+  }
+
+  // Compact 4-digit 24-hour time (e.g. "1453", "0905")
+  const compactMatch = cleaned.match(/^(\d{2})(\d{2})$/);
+  if (compactMatch) {
+    const hour24 = Number.parseInt(compactMatch[1], 10);
+    const minute = Number.parseInt(compactMatch[2], 10);
+    if (hour24 >= 0 && hour24 <= 23 && minute >= 0 && minute <= 59) {
+      return { hour24, minute };
+    }
+    return null;
+  }
+
+  // Hour only with meridiem (e.g. "9am", "2 pm")
+  const hourOnlyMatch = cleaned.match(/^(\d{1,2})\s*(am|pm|a|p)$/);
+  if (hourOnlyMatch) {
+    const rawHour = Number.parseInt(hourOnlyMatch[1], 10);
+    if (rawHour < 1 || rawHour > 12) return null;
+    const isPm = hourOnlyMatch[2].startsWith("p");
+    return { hour24: (rawHour % 12) + (isPm ? 12 : 0), minute: 0 };
+  }
+
+  return null;
 }
 
 export function formatHeroReminderHeading(iso: string, now = new Date()): string {

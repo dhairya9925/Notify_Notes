@@ -9,6 +9,7 @@ import {
   formatHeroReminderHeading,
   formatNowLabel,
   formatRelativeDue,
+  parseCustomTimeInput,
 } from "../lib/dates";
 import { detectMatchingPreset } from "../lib/reminders";
 import {
@@ -165,12 +166,35 @@ describe("Timeline dates, week strip, and Now grouping", () => {
 
   it("formats hero reminder heading, weekday recurrence description, and preset matches", () => {
     const now = new Date(2026, 11, 19, 3, 38, 0);
+    const in10m = computePresetReminderDate("10m", now);
+    const in30m = computePresetReminderDate("30m", now);
     const in3h = computePresetReminderDate("3h", now);
+    expect(in10m.getTime() - now.getTime()).toBe(10 * 60_000);
+    expect(in30m.getTime() - now.getTime()).toBe(30 * 60_000);
+    expect(detectMatchingPreset(in10m.toISOString(), now)).toBe("10m");
+    expect(detectMatchingPreset(in30m.toISOString(), now)).toBe("30m");
     expect(formatHeroReminderHeading(in3h.toISOString(), now)).toMatch(/^Today,/);
     expect(describeRecurrenceRule("FREQ=WEEKLY;INTERVAL=1", in3h)).toBe(
       "Repeats every Saturday"
     );
     expect(detectMatchingPreset(in3h.toISOString(), now)).toBe("3h");
+  });
+
+  it("parses custom 24-hour and 12-hour times and rejects invalid values", () => {
+    expect(parseCustomTimeInput("14:53")).toEqual({ hour24: 14, minute: 53 });
+    expect(parseCustomTimeInput("09:05")).toEqual({ hour24: 9, minute: 5 });
+    expect(parseCustomTimeInput("1453")).toEqual({ hour24: 14, minute: 53 });
+    expect(parseCustomTimeInput("2:53 pm")).toEqual({ hour24: 14, minute: 53 });
+    expect(parseCustomTimeInput("12:00 am")).toEqual({ hour24: 0, minute: 0 });
+    expect(parseCustomTimeInput("12:00pm")).toEqual({ hour24: 12, minute: 0 });
+    expect(parseCustomTimeInput("9am")).toEqual({ hour24: 9, minute: 0 });
+
+    expect(parseCustomTimeInput("")).toBeNull();
+    expect(parseCustomTimeInput("25:00")).toBeNull();
+    expect(parseCustomTimeInput("14:60")).toBeNull();
+    expect(parseCustomTimeInput("13:00 pm")).toBeNull();
+    expect(parseCustomTimeInput("0:15 am")).toBeNull();
+    expect(parseCustomTimeInput("not a time")).toBeNull();
   });
 });
 

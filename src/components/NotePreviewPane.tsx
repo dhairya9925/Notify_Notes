@@ -106,9 +106,6 @@ export function NotePreviewPane({
             >
               {heading.text}
             </h2>
-            <button type="button" className="btn-quiet" onClick={onOpenEditor}>
-              Edit
-            </button>
           </div>
 
           {item.tags.length > 0 && (
@@ -131,28 +128,42 @@ export function NotePreviewPane({
             onApply={applyReminder}
           />
 
-          <div className="preview-divider" />
-
-          <div
-            role="button"
-            tabIndex={0}
-            className="preview-click-surface"
-            aria-label="Open note to write, edit, or draw"
-            onClick={onOpenEditor}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onOpenEditor();
-              }
-            }}
-          >
-            {hasBody ? (
-              <MarkdownPreviewPane markdown={item.content_md} blobsById={blobsById} />
-            ) : (
-              <div className="preview-empty-hint">
-                Nothing written yet. Click here to write, add images, or draw.
+          <div className="preview-section-wrap">
+            <div className="preview-section-bar">
+              <div className="preview-section-meta">
+                <span className="preview-section-label">Note</span>
+                <span className="preview-mode-badge">Markdown preview</span>
               </div>
-            )}
+              <button
+                type="button"
+                className="preview-edit-link"
+                onClick={onOpenEditor}
+              >
+                Edit
+              </button>
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              className="preview-click-surface"
+              aria-label="Open note to write, edit, or draw"
+              onClick={onOpenEditor}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOpenEditor();
+                }
+              }}
+            >
+              {hasBody ? (
+                <MarkdownPreviewPane markdown={item.content_md} blobsById={blobsById} />
+              ) : (
+                <div className="preview-empty-hint">
+                  Nothing written yet. Click here to write, add images, or draw.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
