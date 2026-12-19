@@ -9,6 +9,8 @@
   --muted: rgba(232, 238, 255, 0.64);
   --dim: rgba(232, 238, 255, 0.38);
   --accent: #a9bcff;
+  --accent-soft: rgba(169, 188, 255, 0.15);
+  --accent-ring: rgba(169, 188, 255, 0.34);
   --overdue: #ff9f8c;
   --text-on-accent: #0b0e16;
 
@@ -28,6 +30,11 @@
   --glass-surface-top: rgba(255, 255, 255, 0.052);
   --glass-surface-bottom: rgba(255, 255, 255, 0.019);
   --glass-specular: rgba(255, 255, 255, 0.059);
+  --card-hover-top: rgba(51, 59, 80, 0.9);
+  --card-hover-bottom: rgba(31, 39, 60, 0.88);
+  --card-selected-top: rgba(66, 76, 102, 0.94);
+  --card-selected-bottom: rgba(45, 55, 81, 0.92);
+  --card-drawer-bg: rgba(4, 5, 8, 0.72);
 
   /* Compatibility aliases for shared editor/modal pieces */
   --font-ui: var(--font-sans);

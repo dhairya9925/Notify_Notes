@@ -106,18 +106,30 @@ function mixHex(a: string, b: string, bWeight: number): string {
   return rgbToHex(ar + (br - ar) * w, ag + (bg - ag) * w, ab + (bb - ab) * w);
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = parseHexRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+}
+
 export interface ComputedGlassVars {
   "--backdrop": string;
   "--orb-1": string;
   "--orb-2": string;
   "--orb-3": string;
   "--accent": string;
+  "--accent-soft": string;
+  "--accent-ring": string;
   "--orb-opacity-1": string;
   "--orb-opacity-2": string;
   "--orb-opacity-3": string;
   "--glass-surface-top": string;
   "--glass-surface-bottom": string;
   "--glass-specular": string;
+  "--card-hover-top": string;
+  "--card-hover-bottom": string;
+  "--card-selected-top": string;
+  "--card-selected-bottom": string;
+  "--card-drawer-bg": string;
 }
 
 export function computeGlassCssVars(
@@ -152,18 +164,28 @@ export function computeGlassCssVars(
     accent = preset.accent;
   }
 
+  const hoverBase = mixHex(backdrop, orb1, 0.14 + 0.24 * t);
+  const selectedBase = mixHex(backdrop, orb1, 0.18 + 0.34 * t);
+
   return {
     "--backdrop": backdrop,
     "--orb-1": orb1,
     "--orb-2": orb2,
     "--orb-3": orb3,
     "--accent": accent,
+    "--accent-soft": hexToRgba(accent, 0.15),
+    "--accent-ring": hexToRgba(accent, 0.34),
     "--orb-opacity-1": (0.75 * t).toFixed(3),
     "--orb-opacity-2": (0.6 * t).toFixed(3),
     "--orb-opacity-3": (0.65 * t).toFixed(3),
     "--glass-surface-top": `rgba(255, 255, 255, ${(0.02 + 0.09 * t).toFixed(3)})`,
     "--glass-surface-bottom": `rgba(255, 255, 255, ${(0.01 + 0.025 * t).toFixed(3)})`,
     "--glass-specular": `rgba(255, 255, 255, ${(0.02 + 0.11 * t).toFixed(3)})`,
+    "--card-hover-top": hexToRgba(mixHex(hoverBase, "#ffffff", 0.16), 0.9),
+    "--card-hover-bottom": hexToRgba(mixHex(hoverBase, "#ffffff", 0.08), 0.88),
+    "--card-selected-top": hexToRgba(mixHex(selectedBase, "#ffffff", 0.2), 0.94),
+    "--card-selected-bottom": hexToRgba(mixHex(selectedBase, "#ffffff", 0.11), 0.92),
+    "--card-drawer-bg": hexToRgba(mixHex(backdrop, "#000000", 0.42), 0.72),
   };
 }
 
