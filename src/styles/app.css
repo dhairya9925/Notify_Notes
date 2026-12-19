@@ -1694,11 +1694,24 @@ textarea:focus-visible,
   background-color: transparent;
 }
 
-.cm-host .cm-scroller,
-.cm-host .cm-content,
-.cm-host .cm-line {
+.cm-host .cm-scroller {
   padding: 0;
   line-height: 1.52;
+}
+
+.cm-host .cm-content {
+  padding: 4px 4px 24px 6px;
+  line-height: 1.52;
+}
+
+.cm-host .cm-line {
+  padding: 0 4px 0 2px;
+  line-height: 1.52;
+}
+
+.cm-host .cm-cursor,
+.cm-host .cm-dropCursor {
+  border-left: 1.8px solid var(--accent);
 }
 
 .cm-host .cm-gutters {

@@ -89,8 +89,8 @@ export const CodeMirrorMarkdownEditor = forwardRef<
         color: "var(--text)",
         height: "100%",
         fontFamily: "var(--font-sans)",
-        fontSize: "15px",
-        lineHeight: "1.65",
+        fontSize: "14.5px",
+        lineHeight: "1.52",
       },
       ".cm-content": {
         caretColor: "var(--accent)",
@@ -98,6 +98,7 @@ export const CodeMirrorMarkdownEditor = forwardRef<
       },
       ".cm-cursor, .cm-dropCursor": {
         borderLeftColor: "var(--accent)",
+        borderLeftWidth: "1.8px",
       },
       ".cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
         backgroundColor: "var(--color-editor-selection-unfocused)",
