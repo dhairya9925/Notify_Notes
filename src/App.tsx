@@ -1007,47 +1007,49 @@ export function App() {
                             </div>
                           </div>
 
-                          <div className="missed-row-actions">
-                            <button
-                              type="button"
-                              className="btn btn-primary missed-action-btn"
-                              onClick={async () => {
-                                await api.acknowledgeReminder(m.reminder.id);
-                                await refreshAll();
-                              }}
-                            >
-                              Mark done
-                            </button>
-                            <button
-                              type="button"
-                              className="btn missed-action-btn"
-                              onClick={async () => {
-                                await api.snoozeReminder(m.reminder.id, 10);
-                                await refreshAll();
-                              }}
-                            >
-                              Snooze 10m
-                            </button>
-                            <button
-                              type="button"
-                              className="btn missed-action-btn"
-                              onClick={async () => {
-                                await api.snoozeReminder(m.reminder.id, 60);
-                                await refreshAll();
-                              }}
-                            >
-                              Snooze 1h
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-quiet missed-action-btn"
-                              onClick={async () => {
-                                const it = await api.getItem(m.reminder.item_id);
-                                setSelectedItem(it);
-                              }}
-                            >
-                              Open
-                            </button>
+                          <div className="missed-row-actions-wrap">
+                            <div className="missed-row-actions">
+                              <button
+                                type="button"
+                                className="btn btn-primary missed-action-btn"
+                                onClick={async () => {
+                                  await api.acknowledgeReminder(m.reminder.id);
+                                  await refreshAll();
+                                }}
+                              >
+                                Mark done
+                              </button>
+                              <button
+                                type="button"
+                                className="btn missed-action-btn"
+                                onClick={async () => {
+                                  await api.snoozeReminder(m.reminder.id, 10);
+                                  await refreshAll();
+                                }}
+                              >
+                                Snooze 10m
+                              </button>
+                              <button
+                                type="button"
+                                className="btn missed-action-btn"
+                                onClick={async () => {
+                                  await api.snoozeReminder(m.reminder.id, 60);
+                                  await refreshAll();
+                                }}
+                              >
+                                Snooze 1h
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-quiet missed-action-btn"
+                                onClick={async () => {
+                                  const it = await api.getItem(m.reminder.item_id);
+                                  setSelectedItem(it);
+                                }}
+                              >
+                                Open
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
