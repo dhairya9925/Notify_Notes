@@ -984,62 +984,74 @@ export function App() {
                     Nothing here yet. Type above and press Enter.
                   </div>
                 ) : (
-                  <div>
-                    {missed.map((m) => (
-                      <div key={m.reminder.id} className="missed-row">
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: "14px", fontWeight: 500 }}>
-                            {m.item_title}
+                  <div className="missed-list">
+                    {missed.map((m) => {
+                      const isSelected = selectedItem?.id === m.reminder.item_id;
+                      return (
+                        <div
+                          key={m.reminder.id}
+                          className="missed-row"
+                          data-selected={isSelected ? "true" : undefined}
+                        >
+                          <div className="missed-row-info">
+                            <div className="missed-row-header">
+                              <span className="missed-row-title">
+                                {m.item_title?.trim() || "Untitled"}
+                              </span>
+                              <span className="missed-row-late">
+                                {formatLateness(m.late_seconds)}
+                              </span>
+                            </div>
+                            <div className="missed-row-due">
+                              Due {formatShortDateTime(m.reminder.trigger_at_utc)}
+                            </div>
                           </div>
-                          <div style={{ fontSize: "12px", color: "var(--overdue)" }}>
-                            Due {formatShortDateTime(m.reminder.trigger_at_utc)} ({formatLateness(m.late_seconds)})
-                          </div>
-                        </div>
 
-                        <div className="missed-row-actions">
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={async () => {
-                              await api.acknowledgeReminder(m.reminder.id);
-                              await refreshAll();
-                            }}
-                          >
-                            Mark done
-                          </button>
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={async () => {
-                              await api.snoozeReminder(m.reminder.id, 10);
-                              await refreshAll();
-                            }}
-                          >
-                            Snooze 10m
-                          </button>
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={async () => {
-                              await api.snoozeReminder(m.reminder.id, 60);
-                              await refreshAll();
-                            }}
-                          >
-                            Snooze 1h
-                          </button>
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={async () => {
-                              const it = await api.getItem(m.reminder.item_id);
-                              setSelectedItem(it);
-                            }}
-                          >
-                            Open
-                          </button>
+                          <div className="missed-row-actions">
+                            <button
+                              type="button"
+                              className="btn btn-primary missed-action-btn"
+                              onClick={async () => {
+                                await api.acknowledgeReminder(m.reminder.id);
+                                await refreshAll();
+                              }}
+                            >
+                              Mark done
+                            </button>
+                            <button
+                              type="button"
+                              className="btn missed-action-btn"
+                              onClick={async () => {
+                                await api.snoozeReminder(m.reminder.id, 10);
+                                await refreshAll();
+                              }}
+                            >
+                              Snooze 10m
+                            </button>
+                            <button
+                              type="button"
+                              className="btn missed-action-btn"
+                              onClick={async () => {
+                                await api.snoozeReminder(m.reminder.id, 60);
+                                await refreshAll();
+                              }}
+                            >
+                              Snooze 1h
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-quiet missed-action-btn"
+                              onClick={async () => {
+                                const it = await api.getItem(m.reminder.item_id);
+                                setSelectedItem(it);
+                              }}
+                            >
+                              Open
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
